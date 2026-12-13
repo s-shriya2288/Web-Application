@@ -117,6 +117,23 @@ src/services/hms/classExtras.js). Not in the simulated meeting.
 viewer-realtime can read and answer polls. If a button says the role isn't
 allowed, check the template's role permissions in the 100ms dashboard.
 
+## Bug report fixes (2026-12-13, second pass)
+
+- Class is a label, not a number: Pre-K, Kindergarten, Class 1-12, College /
+  University, Competitive Exams, or "Other (type it)" (`CLASS_OPTIONS`,
+  `cleanClass`, `classKey`, `liveClassEligibility` in `_shared/classGrades.js`).
+  "10th Grade" / "Class 10" / "10" match; KG/UKG = Kindergarten; typed labels
+  match case- and space-insensitively. `live_class_grades.grade` is text (1-60).
+- Admins can teach a class themselves: the Teacher list has "Me (name)",
+  picked by default. Their own scheduled class shows a Start button in the
+  overview (`is_mine` from the function), and join treats them as the teacher.
+- Duration is typed (15-360 minutes) with suggestions. Titles just can't be
+  empty (no 3-character minimum). The form error names only what's missing.
+- Admin sidebar: Live Now and Past Classes removed (tabs on the page);
+  the All tab removed (`/admin/liveclasses/all` redirects to the overview).
+- "Choose a teacher" with an empty list and "Choose a course." on the live site
+  were the old function (v2) still deployed; fixed by deploying this version.
+
 ## Classes are for a school class, not a course (2026-12-13)
 
 Replaces the course-based rule below for new classes.

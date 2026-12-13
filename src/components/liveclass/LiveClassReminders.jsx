@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { VideoIcon } from "../ui/icons";
-import { pickReminders, whenLabel } from "../../services/liveClassTime";
+import { classLabel, pickReminders, whenLabel } from "../../services/liveClassTime";
 
 function timeLabel(value) {
   const d = new Date(value);
@@ -29,7 +29,7 @@ export function LiveClassRemindersView({ upcoming, onJoin, onOpenAll, now = new 
           return (
             <li key={s.id} className={`flex flex-col gap-3 rounded-2xl px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${live ? "bg-(--lp-ink) text-white" : "bg-(--lp-blue-tint,#eef3ff)"}`}>
               <div className="min-w-0">
-                <p className={`text-xs font-semibold uppercase tracking-wide ${live ? "text-white/60" : "text-(--lp-muted)"}`}>{s.grade ? `Class ${s.grade}` : s.course_title || "Live class"}</p>
+                <p className={`text-xs font-semibold uppercase tracking-wide ${live ? "text-white/60" : "text-(--lp-muted)"}`}>{s.grade ? classLabel(s) : s.course_title || "Live class"}</p>
                 <p className="truncate font-semibold">
                   {live ? <>Live now: {s.title}</> : <>{s.title} live class at {timeLabel(s.scheduled_start)}</>}
                 </p>

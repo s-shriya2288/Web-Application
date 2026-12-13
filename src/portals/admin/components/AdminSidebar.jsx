@@ -25,7 +25,6 @@ import {
   IconLayers,
   IconPercent,
   IconVideo,
-  IconBroadcast,
   IconCalendarPlus,
 } from "./icons";
 import { useLogoutConfirm } from "../../../components/common/LogoutConfirm";
@@ -65,8 +64,7 @@ const NAV_SECTIONS = [
     heading: "Live Classes",
     items: [
       { to: "/admin/liveclasses", label: "Classes Overview", icon: IconVideo, end: true },
-      { to: "/admin/liveclasses/live", label: "Live Now", icon: IconBroadcast },
-      { to: "/admin/liveclasses/past", label: "Past Classes", icon: IconHistory },
+      // Live now / Past are tabs on the Classes Overview page (not repeated here).
       { to: "/admin/liveclasses/schedule", label: "Schedule a Class", icon: IconCalendarPlus },
     ],
   },

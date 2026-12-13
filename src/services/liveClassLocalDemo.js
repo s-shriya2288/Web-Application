@@ -9,14 +9,19 @@
 // `npm run dev` starts again from the sample data. Nothing is sent to
 // Supabase or 100ms.
 // Same answers as the edge function: list / schedule / update / delete / join / leave / end / cancel.
-// Each class is for one school class (`grade` 1-12). The browser sends the
+// Each class is for one class (`grade`: a label such as "Class 10" or "Pre-K"). The browser sends the
 // signed-in student's real grade (student_profiles.grade) as `student_grade`;
 // students only see and join classes for their own class (same rule as the function).
-import { classEligibility, gradeNumber } from "../../supabase/functions/_shared/classGrades.js";
+import { classKey, cleanClass, liveClassEligibility } from "../../supabase/functions/_shared/classGrades.js";
 
 const TEACHERS = [
   { id: "demo-t1", name: "Ms. Priya Sharma" },
   { id: "demo-t2", name: "Mr. Arjun Verma" },
+];
+// The signed-in admin in demo mode (an admin can teach a class themselves).
+const ME = { id: "demo-admin", name: "You (admin)" };
+const PEOPLE = [
+  ...TEACHERS, ME,
 ];
 
 const iso = (now, min) => new Date(now + min * 60000).toISOString();
@@ -29,14 +34,14 @@ export function seed(now = Date.now()) {
   });
   return {
     sessions: [
-      make("demo-s1", "Quadratic equations: live problem solving", 10, "demo-t1", -8, { status: "live", actual_start: iso(now, -8) }),
-      make("demo-s2", "Light: reflection and refraction", 10, "demo-t2", 25),
-      make("demo-s3", "Arithmetic progressions", 10, "demo-t1", 60 * 26),
-      make("demo-s4", "Electrostatics: Coulomb's law", 12, "demo-t2", 60 * 50),
-      make("demo-s8", "Fractions and decimals", 8, "demo-t1", 60 * 3),
-      make("demo-s5", "Polynomials: zeroes and coefficients", 10, "demo-t1", -60 * 48, { status: "ended", actual_start: iso(now, -60 * 48), actual_end: iso(now, -60 * 47) }),
-      make("demo-s6", "Chemical reactions and equations", 10, "demo-t2", -60 * 24, { status: "ended", actual_start: iso(now, -60 * 24), actual_end: iso(now, -60 * 23) }),
-      make("demo-s7", "Current electricity (moved)", 12, "demo-t2", -60 * 30, { status: "cancelled" }),
+      make("demo-s1", "Quadratic equations: live problem solving", "Class 10", "demo-t1", -8, { status: "live", actual_start: iso(now, -8) }),
+      make("demo-s2", "Light: reflection and refraction", "Class 10", "demo-t2", 25),
+      make("demo-s3", "Arithmetic progressions", "Class 10", "demo-t1", 60 * 26),
+      make("demo-s4", "Electrostatics: Coulomb's law", "Class 12", "demo-t2", 60 * 50),
+      make("demo-s8", "Fractions and decimals", "Class 8", "demo-t1", 60 * 3),
+      make("demo-s5", "Polynomials: zeroes and coefficients", "Class 10", "demo-t1", -60 * 48, { status: "ended", actual_start: iso(now, -60 * 48), actual_end: iso(now, -60 * 47) }),
+      make("demo-s6", "Chemical reactions and equations", "Class 10", "demo-t2", -60 * 24, { status: "ended", actual_start: iso(now, -60 * 24), actual_end: iso(now, -60 * 23) }),
+      make("demo-s7", "Current electricity (moved)", "Class 12", "demo-t2", -60 * 30, { status: "cancelled" }),
     ],
     // student attendance: you (the signed-in student) + other students per class
     attended: { "demo-s5": iso(now, -60 * 48 + 2), "demo-s6": iso(now, -60 * 24 + 1) },
@@ -72,12 +77,17 @@ export async function handle(action, body = {}) {
   return data;
 }
 
-const teacherOf = (id) => TEACHERS.find((t) => t.id === id)?.name ?? null;
+const teacherOf = (id) => PEOPLE.find((t) => t.id === id)?.name ?? null;
 const view = (s) => ({ ...s });
 const validGrade = (value) => {
-  const n = Number(value);
-  if (!Number.isInteger(n) || n < 1 || n > 12) throw new Error("Choose which class this is for.");
-  return n;
+  const label = cleanClass(value);
+  if (!label) throw new Error("Choose which class this is for.");
+  return label;
+};
+const validTitle = (value) => {
+  const title = String(value || "").trim();
+  if (!title || title.length > 150) throw new Error("Add a title (up to 150 characters).");
+  return title;
 };
 const open = (s) => ["scheduled", "live"].includes(s.status);
 const byStart = (a, b) => new Date(a.scheduled_start) - new Date(b.scheduled_start);
@@ -94,11 +104,11 @@ export function run(db, action, body = {}) {
 
   if (action === "list") {
     if (body.portal === "student") {
-      const mine = gradeNumber(body.student_grade);
+      const mine = cleanClass(body.student_grade);
       return {
         my_grade: mine,
         upcoming: mine === null ? [] : db.sessions
-          .filter((s) => open(s) && (s.status === "live" || new Date(s.scheduled_end) > now) && s.grade === mine)
+          .filter((s) => open(s) && (s.status === "live" || new Date(s.scheduled_end) > now) && classKey(s.grade) === classKey(mine))
           .sort(byStart).map((s) => ({ ...view(s), eligible: true })),
         mine: db.sessions.filter((s) => db.attended[s.id] && s.status !== "live").sort((a, b) => byStart(b, a))
           .map((s) => ({ ...view(s), attended_at: db.attended[s.id] })),
@@ -108,9 +118,10 @@ export function run(db, action, body = {}) {
       ...view(s),
       educator_name: teacherOf(s.educator_id),
       attendee_count: (db.others[s.id] || 0) + (db.attended[s.id] ? 1 : 0),
+      ...(body.portal === "admin" ? { is_mine: s.educator_id === ME.id } : {}),
     }));
     return {
-      ...(body.portal === "admin" ? { teachers: TEACHERS } : {}),
+      ...(body.portal === "admin" ? { me: ME, teachers: TEACHERS } : {}),
       upcoming: rows.filter(open).sort(byStart),
       past: rows.filter((s) => !open(s)).sort((a, b) => byStart(b, a)),
     };
@@ -118,10 +129,10 @@ export function run(db, action, body = {}) {
 
   if (action === "schedule") {
     const grade = validGrade(body.grade);
-    const educatorId = body.portal === "admin" || body.educator_id ? String(body.educator_id || "") : "demo-t1";
+    // An admin picks a teacher or teaches it themselves (no educator_id); a teacher schedules for themselves.
+    const educatorId = body.portal === "admin" ? String(body.educator_id || ME.id) : String(body.educator_id || "demo-t1");
     if (!teacherOf(educatorId)) throw new Error("Choose a teacher.");
-    const title = String(body.title || "").trim();
-    if (title.length < 3 || title.length > 150) throw new Error("Title must be 3 to 150 characters.");
+    const title = validTitle(body.title);
     const start = new Date(body.scheduled_start);
     if (Number.isNaN(start.getTime())) throw new Error("Choose a valid start time.");
     const minutes = Math.min(360, Math.max(15, Number(body.duration_minutes) || 60));
@@ -140,9 +151,7 @@ export function run(db, action, body = {}) {
     const live = s.status === "live";
     const next = {};
     if (body.title !== undefined) {
-      const title = String(body.title || "").trim();
-      if (title.length < 3 || title.length > 150) throw new Error("Title must be 3 to 150 characters.");
-      next.title = title;
+      next.title = validTitle(body.title);
     }
     if (body.description !== undefined) next.description = String(body.description || "").trim() || null;
     let start = new Date(s.scheduled_start);
@@ -158,14 +167,15 @@ export function run(db, action, body = {}) {
       if (!Number.isInteger(minutes) || minutes < 15 || minutes > 360) throw new Error("Duration must be 15 to 360 minutes.");
     }
     if (next.scheduled_start || body.duration_minutes !== undefined) next.scheduled_end = new Date(start.getTime() + minutes * 60000).toISOString();
-    if (body.grade !== undefined && Number(body.grade) !== s.grade) {
+    if (body.grade !== undefined && cleanClass(body.grade) !== s.grade) {
       if (live) throw new Error("This class is already live, so its class can't change.");
       next.grade = validGrade(body.grade);
     }
     if (body.educator_id !== undefined && body.educator_id !== s.educator_id) {
       if (live) throw new Error("This class is already live, so its teacher can't change.");
-      if (!teacherOf(body.educator_id)) throw new Error("Choose a teacher.");
-      next.educator_id = body.educator_id;
+      const chosen = body.educator_id || ME.id;
+      if (!teacherOf(chosen)) throw new Error("Choose a teacher.");
+      next.educator_id = chosen;
     }
     Object.assign(s, next);
     return { session: view(s) };
@@ -182,10 +192,11 @@ export function run(db, action, body = {}) {
   if (action === "join") {
     const s = find(db, body.session_id);
     if (!open(s)) throw new Error("This class has ended.");
-    const asTeacher = body.portal === "teacher";
-    const asAdmin = body.portal === "admin";
+    // An admin who teaches this class joins as its teacher (starts it).
+    const asTeacher = body.portal === "teacher" || (body.portal === "admin" && s.educator_id === ME.id);
+    const asAdmin = body.portal === "admin" && !asTeacher;
     if (!asTeacher && !asAdmin) {
-      const check = s.grade ? classEligibility(body.student_grade, [s.grade]) : { eligible: false, message: "This class isn't open to students yet." };
+      const check = liveClassEligibility(body.student_grade, s.grade);
       if (!check.eligible) throw Object.assign(new Error(check.message), { code: "not_eligible", status: 403 });
     }
     if (!asTeacher && s.status !== "live") throw new Error(asAdmin ? "The class hasn't started yet. You can join once the teacher goes live." : "The class hasn't started yet. Join when your teacher goes live.");

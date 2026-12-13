@@ -4,8 +4,8 @@ import { useState } from "react";
 import Button from "../ui/Button";
 import Modal from "../ui/Modal";
 import { VideoIcon } from "../ui/icons";
-import { DURATIONS, classChanges, classLabel, durationMinutes, toLocalInput, whenLabel } from "../../services/liveClassTime";
-import { GRADE_OPTIONS } from "../../services/liveClassEligibility";
+import { classChanges, classLabel, durationMinutes, formProblem, toLocalInput, whenLabel } from "../../services/liveClassTime";
+import { ClassPicker, DurationInput } from "./LiveClassFields";
 
 // Shown when a student tries to join a class that isn't for their school class
 // (the live-class function refuses it too: code "not_eligible").
@@ -129,7 +129,7 @@ function StudentClassCard({ session, meta, right, index }) {
       <div className="flex min-w-0 items-start gap-3.5">
         <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${S_TINTS[index % S_TINTS.length]}`} aria-hidden="true"><VideoIcon className="h-5 w-5" /></span>
         <div className="min-w-0">
-          <p className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-(--lp-muted)">{session.grade ? `Class ${session.grade}` : "Live class"}</p>
+          <p className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-(--lp-muted)">{session.grade ? classLabel(session) : "Live class"}</p>
           <p className="mt-0.5 truncate font-display text-[17px] font-semibold leading-snug tracking-tight text-(--lp-ink)">{session.title}</p>
           <p className="mt-1 text-sm text-(--lp-muted)">{meta}</p>
         </div>
@@ -164,7 +164,7 @@ export function StudentLiveClassesView({ upcoming = [], mine = [], myGrade, load
         {!loading && !error && tab === "upcoming" && (upcoming.length === 0
           ? (myGrade === null
             ? <StudentEmpty title="Add your class to see live classes" body="Live classes are for one class each (for example Class 10). Add your class in Account, then come back here." />
-            : <StudentEmpty title="No upcoming live classes" body={myGrade ? `When a teacher schedules a class for Class ${myGrade}, it shows up here.` : "When a teacher schedules a class for your class, it shows up here."} />)
+            : <StudentEmpty title="No upcoming live classes" body={myGrade ? `When a teacher schedules a class for ${classLabel({ grade: myGrade })}, it shows up here.` : "When a teacher schedules a class for your class, it shows up here."} />)
           : <ul className="space-y-3">{upcoming.map((s, i) => (
             <StudentClassCard key={s.id} session={s} index={i}
               meta={`${dateTime(s.scheduled_start)} · ${minutesBetween(s.scheduled_start, s.scheduled_end)} min`}
@@ -193,14 +193,15 @@ const fieldClass = "mt-1.5 w-full rounded-xl border border-text/15 px-3 py-2.5 t
 // Teacher: edit one of their classes. A live class keeps its class and start time.
 function EditClassModal({ session, onClose, onSave }) {
   const live = session.status === "live";
-  const [form, setForm] = useState({ grade: session.grade ? String(session.grade) : "", title: session.title || "", description: session.description || "", scheduled_start: toLocalInput(session.scheduled_start), duration_minutes: durationMinutes(session) });
+  const [form, setForm] = useState({ grade: session.grade ? classLabel(session) : "", title: session.title || "", description: session.description || "", scheduled_start: toLocalInput(session.scheduled_start), duration_minutes: durationMinutes(session) });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
-  const durations = DURATIONS.includes(Number(form.duration_minutes)) ? DURATIONS : [...DURATIONS, Number(form.duration_minutes)].sort((a, b) => a - b);
+  const setValue = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
 
   async function save() {
-    if (!form.grade || form.title.trim().length < 3 || !form.scheduled_start) { setError("Choose the class, a title (3+ characters) and a start time."); return; }
+    const problem = formProblem(form);
+    if (problem) { setError(problem); return; }
     const changes = classChanges(session, form);
     if (Object.keys(changes).length === 0) { onClose(); return; }
     setSaving(true); setError("");
@@ -214,12 +215,9 @@ function EditClassModal({ session, onClose, onSave }) {
     </>}>
       <div className="grid gap-3 sm:grid-cols-2">
         {live && <p className="text-sm text-text/60 sm:col-span-2">This class is live, so only the title, description and duration can change.</p>}
-        <label className="block text-sm font-semibold text-text sm:col-span-2">Class
-          <select value={form.grade} onChange={set("grade")} disabled={live} className={fieldClass}>
-            <option value="">Choose a class</option>
-            {GRADE_OPTIONS.map((g) => <option key={g} value={g}>Class {g}</option>)}
-          </select>
-        </label>
+        <div className="block text-sm font-semibold text-text sm:col-span-2">Class
+          <ClassPicker value={form.grade} onChange={setValue("grade")} disabled={live} className={fieldClass} />
+        </div>
         <label className="block text-sm font-semibold text-text sm:col-span-2">Title
           <input value={form.title} onChange={set("title")} maxLength={150} className={fieldClass} />
         </label>
@@ -229,10 +227,8 @@ function EditClassModal({ session, onClose, onSave }) {
         <label className="block text-sm font-semibold text-text">Starts at
           <input type="datetime-local" value={form.scheduled_start} onChange={set("scheduled_start")} disabled={live} className={fieldClass} />
         </label>
-        <label className="block text-sm font-semibold text-text">Duration
-          <select value={form.duration_minutes} onChange={set("duration_minutes")} className={fieldClass}>
-            {durations.map((m) => <option key={m} value={m}>{m} minutes</option>)}
-          </select>
+        <label className="block text-sm font-semibold text-text">Duration (minutes)
+          <DurationInput value={form.duration_minutes} onChange={setValue("duration_minutes")} className={fieldClass} />
         </label>
         {error && <p className="rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger sm:col-span-2" role="alert">{error}</p>}
       </div>
@@ -248,7 +244,7 @@ const TEACHER_CONFIRM = {
 const smallButton = "rounded-xl border border-text/15 px-3 py-2 text-sm font-semibold text-text/70 hover:bg-text/5";
 const smallDanger = "rounded-xl border border-danger/30 px-3 py-2 text-sm font-semibold text-danger hover:bg-danger/10";
 
-// Teacher: schedule a class for a school class (1-12), start, edit, cancel or
+// Teacher: schedule a class for a class (picked or typed), start, edit, cancel or
 // delete it, see past classes.
 export function TeacherLiveClassesView({ upcoming = [], past = [], loading, error, onRetry, onSchedule, onStart, onUpdate, onCancel, onDelete, now = new Date() }) {
   const [editing, setEditing] = useState(null);
@@ -265,13 +261,15 @@ export function TeacherLiveClassesView({ upcoming = [], past = [], loading, erro
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const setValue = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
 
   async function submit(event) {
     event.preventDefault();
-    if (!form.grade || form.title.trim().length < 3 || !form.scheduled_start) { setFormError("Choose the class, a title (3+ characters) and a start time."); return; }
+    const problem = formProblem(form);
+    if (problem) { setFormError(problem); return; }
     setSaving(true); setFormError("");
     try {
-      await onSchedule({ ...form, grade: Number(form.grade), title: form.title.trim(), description: form.description.trim(), scheduled_start: new Date(form.scheduled_start).toISOString(), duration_minutes: Number(form.duration_minutes) });
+      await onSchedule({ ...form, grade: form.grade.trim(), title: form.title.trim(), description: form.description.trim(), scheduled_start: new Date(form.scheduled_start).toISOString(), duration_minutes: Number(form.duration_minutes) });
       setForm((f) => ({ ...f, title: "", description: "", scheduled_start: "" }));
     } catch (err) { setFormError(err?.message || "Couldn't schedule the class."); } finally { setSaving(false); }
   }
@@ -280,27 +278,22 @@ export function TeacherLiveClassesView({ upcoming = [], past = [], loading, erro
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <h1 className="font-display text-2xl font-bold text-text">Live classes</h1>
-      <p className="mt-1 text-sm text-text/55">Schedule a lecture for a class (Class 1 to 12). Students of that class see it under Upcoming, then watch live and chat.</p>
+      <p className="mt-1 text-sm text-text/55">Schedule a lecture for a class (Class 1 to 12, Pre-K, College, or type your own). Students of that class see it under Upcoming, then watch live and chat.</p>
 
       <form onSubmit={submit} className="mt-6 grid gap-3 rounded-2xl bg-white p-5 shadow-sm sm:grid-cols-2" noValidate>
         <h2 className="font-semibold text-text sm:col-span-2">Schedule a class</h2>
-        <label className="block text-sm font-semibold text-text">Class
-          <select value={form.grade} onChange={set("grade")} className={field}>
-            <option value="">Choose a class</option>
-            {GRADE_OPTIONS.map((g) => <option key={g} value={g}>Class {g}</option>)}
-          </select>
-          {form.grade ? <span className="mt-1 block text-xs font-normal text-text/55">Only Class {form.grade} students will see this class and can join it.</span> : null}
-        </label>
+        <div className="block text-sm font-semibold text-text">Class
+          <ClassPicker value={form.grade} onChange={setValue("grade")} className={field} />
+          {form.grade.trim() ? <span className="mt-1 block text-xs font-normal text-text/55">Only {form.grade.trim()} students will see this class and can join it.</span> : null}
+        </div>
         <label className="block text-sm font-semibold text-text">Title
           <input value={form.title} onChange={set("title")} maxLength={150} placeholder="e.g. Chapter 4: Quadratic equations" className={field} />
         </label>
         <label className="block text-sm font-semibold text-text">Starts at
           <input type="datetime-local" value={form.scheduled_start} onChange={set("scheduled_start")} className={field} />
         </label>
-        <label className="block text-sm font-semibold text-text">Duration
-          <select value={form.duration_minutes} onChange={set("duration_minutes")} className={field}>
-            {DURATIONS.map((m) => <option key={m} value={m}>{m} minutes</option>)}
-          </select>
+        <label className="block text-sm font-semibold text-text">Duration (minutes)
+          <DurationInput value={form.duration_minutes} onChange={setValue("duration_minutes")} className={field} />
         </label>
         <label className="block text-sm font-semibold text-text sm:col-span-2">Description (optional)
           <textarea value={form.description} onChange={set("description")} maxLength={2000} rows={2} placeholder="What the class covers" className={field} />
