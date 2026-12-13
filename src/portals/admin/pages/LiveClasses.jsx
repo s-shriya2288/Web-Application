@@ -20,9 +20,12 @@ import ConfirmModal from "../components/ConfirmModal";
 import { cancelLiveClass, deleteLiveClass, endLiveClass, listLiveClasses, scheduleLiveClass, updateLiveClass } from "../../../services/liveClassApi";
 import { DURATIONS, classChanges, durationMinutes, toLocalInput, whenLabel } from "../../../services/liveClassTime";
 import { gradesLabel } from "../../../services/liveClassEligibility";
+import { IconSearch } from "../components/icons";
 import "../components/AdminChrome.css";
 import "./AdminDashboard.css";
 import "./InstitutionManagement.css";
+import "./EducatorVerification.css"; // .ul-edu-toolbar / .ul-edu-search / .ul-edu-table
+import "./EducatorProfile.css"; // .ul-edp-tabs (the Tabs component's styles)
 import "./LiveClasses.css";
 
 const TABS = [
@@ -213,7 +216,10 @@ export function AdminLiveClassesView({
 
       <Tabs value={tab} onChange={setTab} tabs={TABS} />
       <div className="ul-edu-toolbar">
-        <input placeholder="Search class, course or teacher…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search live classes" />
+        <label className="ul-edu-search">
+          <IconSearch size={14} color="var(--color-text-muted)" />
+          <input type="text" placeholder="Search class, course or teacher…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search live classes" />
+        </label>
       </div>
 
       <div className="ul-card ul-edu-table-card">

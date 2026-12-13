@@ -65,6 +65,8 @@ describe("live class helpers and student list", () => {
     expect(whenLabel({ status: "live" }, now)).toBe("Live now");
     expect(whenLabel({ status: "scheduled", scheduled_start: "2026-12-05T10:20:00" }, now)).toBe("Starts in 20 min");
     expect(whenLabel({ status: "scheduled", scheduled_start: "2026-12-06T09:00:00" }, now)).toMatch(/^Tomorrow, /);
+    expect(whenLabel({ status: "scheduled", scheduled_start: "2026-12-05T09:50:00", scheduled_end: "2026-12-05T10:50:00" }, now)).toBe("Starting soon");
+    expect(whenLabel({ status: "scheduled", scheduled_start: "2026-12-05T08:00:00", scheduled_end: "2026-12-05T09:00:00" }, now)).toBe("Not started");
   });
   it("shows Join only for live classes, and attended classes under My live classes", () => {
     const onJoin = vi.fn();

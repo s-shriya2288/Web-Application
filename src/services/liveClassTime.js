@@ -4,6 +4,8 @@ export function whenLabel(session, now = new Date()) {
   if (session?.status === "live") return "Live now";
   const start = new Date(session?.scheduled_start);
   if (Number.isNaN(start.getTime())) return "";
+  const end = new Date(session?.scheduled_end);
+  if (end.getTime() <= now.getTime()) return "Not started"; // its time passed and the teacher never went live
   const minutes = Math.round((start - now) / 60000);
   if (minutes <= 0) return "Starting soon";
   if (minutes < 60) return `Starts in ${minutes} min`;
