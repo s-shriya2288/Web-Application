@@ -80,6 +80,14 @@ describe("local demo store applies the same rule", () => {
     expect(upcoming.find((s) => s.id === "demo-s1")).toMatchObject({ eligible: true, not_eligible_message: null });
   });
 
+  it("keeps a live class on the student's list after its planned end time", () => {
+    const late = db.sessions.find((s) => s.id === "demo-s1");
+    late.scheduled_end = new Date(Date.now() - 5 * 60000).toISOString(); // running over time
+    expect(run(db, "list", { portal: "student", grade: "10th Grade" }).upcoming.map((s) => s.id)).toContain("demo-s1");
+    late.status = "scheduled"; // a class that never started and is past its end is gone
+    expect(run(db, "list", { portal: "student", grade: "10th Grade" }).upcoming.map((s) => s.id)).not.toContain("demo-s1");
+  });
+
   it("an admin can still join any live class", () => {
     startClass12();
     expect(run(db, "join", { session_id: "demo-s4", portal: "admin" })).toMatchObject({ role: "admin" });

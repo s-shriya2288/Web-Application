@@ -91,7 +91,7 @@ export function run(db, action, body = {}) {
   if (action === "list") {
     if (body.portal === "student") {
       return {
-        upcoming: db.sessions.filter((s) => open(s) && new Date(s.scheduled_end) > now).sort(byStart).map((s) => {
+        upcoming: db.sessions.filter((s) => open(s) && (s.status === "live" || new Date(s.scheduled_end) > now)).sort(byStart).map((s) => {
           const check = classEligibility(body.grade, courseOf(s.course_id));
           return { ...view(s), course_grades: check.course_grades, eligible: check.eligible, not_eligible_message: check.eligible ? null : check.message };
         }),
