@@ -66,13 +66,13 @@ export function interpretWebhook(event: { type?: string; data?: Record<string, u
 // Validates the teacher's "schedule a class" input.
 export function validateSchedule(body: Record<string, unknown> | null) {
   const title = String(body?.title ?? "").trim();
-  const courseId = String(body?.course_id ?? "");
+  const grade = Number(body?.grade);
   const start = new Date(String(body?.scheduled_start ?? ""));
   const minutes = Number(body?.duration_minutes ?? 60);
-  if (!/^[0-9a-f-]{36}$/i.test(courseId)) throw new Error("Choose a course.");
+  if (!Number.isInteger(grade) || grade < 1 || grade > 12) throw new Error("Choose which class this is for.");
   if (title.length < 3 || title.length > 150) throw new Error("Title must be 3 to 150 characters.");
   if (Number.isNaN(start.getTime())) throw new Error("Choose a start time.");
   if (!Number.isInteger(minutes) || minutes < 15 || minutes > 360) throw new Error("Duration must be 15 to 360 minutes.");
   const description = String(body?.description ?? "").trim().slice(0, 2000) || null;
-  return { courseId, title, description, start, end: new Date(start.getTime() + minutes * 60000) };
+  return { grade, title, description, start, end: new Date(start.getTime() + minutes * 60000) };
 }

@@ -19,12 +19,12 @@ import { ChatView, PeopleList } from "./RoomSidePanel";
 
 const STUDENT = { name: "Asha Rao", email: "asha@example.com" };
 const TEACHER = "Ms. Priya Sharma";
-const COURSES = [{ id: "c1", title: "Class 10 Mathematics" }, { id: "c2", title: "Class 10 Science" }];
+const COURSES = [{ id: "c1", title: "Class 10 Mathematics", grade: 10 }, { id: "c2", title: "Class 10 Science", grade: 10 }];
 const CLASSMATES = ["Aarav Mehta", "Diya Iyer", "Kabir Singh", "Meera Nair", "Rohan Das", "Isha Kapoor", "Vivaan Gupta", "Ananya Reddy"];
 
 const at = (min) => new Date(Date.now() + min * 60000).toISOString();
 const make = (id, title, course, startMin, extra = {}) => ({
-  id, title, course_id: course.id, course_title: course.title, scheduled_start: at(startMin), scheduled_end: at(startMin + 60), status: "scheduled", ...extra,
+  id, title, grade: course.grade, course_title: course.title, scheduled_start: at(startMin), scheduled_end: at(startMin + 60), status: "scheduled", ...extra,
 });
 const SAMPLE = {
   upcoming: [
@@ -307,9 +307,8 @@ function TeacherPortal({ demoBar }) {
   const all = [...classes.upcoming, ...classes.past];
   const linkClass = ({ isActive }) => `flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-semibold ${isActive ? "bg-(--lp-ink) text-white" : "text-(--lp-muted) hover:bg-(--lp-blue-tint) hover:text-(--lp-ink)"}`;
   const schedule = async (input) => {
-    const course = COURSES.find((c) => c.id === input.course_id);
     const start = new Date(input.scheduled_start);
-    setClasses((c) => ({ ...c, upcoming: [...c.upcoming, { id: `new-${Date.now()}`, title: input.title, course_id: course.id, course_title: course.title, scheduled_start: start.toISOString(), scheduled_end: new Date(start.getTime() + input.duration_minutes * 60000).toISOString(), status: "scheduled" }] }));
+    setClasses((c) => ({ ...c, upcoming: [...c.upcoming, { id: `new-${Date.now()}`, title: input.title, grade: input.grade, course_title: `Class ${input.grade}`, scheduled_start: start.toISOString(), scheduled_end: new Date(start.getTime() + input.duration_minutes * 60000).toISOString(), status: "scheduled" }] }));
   };
   const start = (s) => {
     setClasses((c) => ({ ...c, upcoming: c.upcoming.map((u) => (u.id === s.id ? { ...u, status: "live", actual_start: u.actual_start || new Date().toISOString() } : u)) }));
@@ -345,7 +344,7 @@ function TeacherPortal({ demoBar }) {
           <div className="mx-auto max-w-[1280px]">
             <Routes>
               <Route path="/teacher/dashboard" element={<TeacherDashboard next={classes.upcoming[0]} />} />
-              <Route path="/teacher/live-class" element={<TeacherLiveClassesView courses={COURSES} upcoming={classes.upcoming} past={classes.past} onSchedule={schedule} onStart={start} />} />
+              <Route path="/teacher/live-class" element={<TeacherLiveClassesView upcoming={classes.upcoming} past={classes.past} onSchedule={schedule} onStart={start} />} />
               <Route path="/teacher/live-class/:sessionId" element={<ClassRoute portal="teacher" sessions={all} onAttended={() => {}} onEnded={ended} demoBar={demoBar} />} />
               <Route path="*" element={<NotInDemo />} />
             </Routes>

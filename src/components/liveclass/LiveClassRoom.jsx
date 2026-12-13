@@ -231,7 +231,7 @@ function Room({ portal, sessionId, session, onLeft }) {
     <>
       <MeetingLayout
         title={session?.title || "Live class"}
-        subtitle={session?.course_title}
+        subtitle={session?.grade ? `Class ${session.grade}` : session?.course_title}
         startedAt={session?.actual_start || joinedAt}
         watching={students}
         youLabel={`You: ${localPeer?.name || "—"} · ${portal === "admin" ? "admin" : isHost ? "teacher" : "student"}`}

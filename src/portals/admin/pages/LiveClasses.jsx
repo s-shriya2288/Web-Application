@@ -5,9 +5,10 @@
 //   /admin/liveclasses/all        everything
 //   /admin/liveclasses/schedule   opens the schedule form
 //   /admin/liveclasses/room/:id   join a live class (LiveClassRoom, portal="admin")
-// Admins can schedule a class for any course (it goes to the course's teacher),
-// edit a scheduled class (course, title, description, time, duration) or a live
-// one (title, description, duration), cancel or delete a class that hasn't
+// Admins schedule a class for a school class (Class 1-12) and pick its teacher;
+// only students in that class see it. They can edit a scheduled class (class,
+// teacher, title, description, time, duration) or a live one (title,
+// description, duration), cancel or delete (row ⋯ menu) a class that hasn't
 // started, join a live class with the teacher's controls and end it for everyone
 // (this also closes the 100ms room). Classes that already ran can't be deleted:
 // they keep their attendance history.
@@ -17,9 +18,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Modal, Tabs, useToast } from "./discounts/DiscountsShared";
 import ConfirmModal from "../components/ConfirmModal";
+import RowActionsMenu from "../../../components/common/RowActionsMenu";
 import { cancelLiveClass, deleteLiveClass, endLiveClass, listLiveClasses, scheduleLiveClass, updateLiveClass } from "../../../services/liveClassApi";
-import { DURATIONS, classChanges, durationMinutes, toLocalInput, whenLabel } from "../../../services/liveClassTime";
-import { gradesLabel } from "../../../services/liveClassEligibility";
+import { DURATIONS, classChanges, classLabel, durationMinutes, toLocalInput, whenLabel } from "../../../services/liveClassTime";
+import { GRADE_OPTIONS } from "../../../services/liveClassEligibility";
 import { IconSearch } from "../components/icons";
 import "../components/AdminChrome.css";
 import "./AdminDashboard.css";
@@ -48,25 +50,25 @@ function StatusPill({ session, now }) {
   return <span className="ul-lc-pill is-ended">Ended</span>;
 }
 
-// Schedule a new class, or edit one (`session` given).
-function ClassFormModal({ courses, session, onClose, onSave }) {
+// Schedule a new class, or edit one (`session` given). A class is for one
+// school class (grade); only students in that class can see and join it.
+function ClassFormModal({ teachers, session, onClose, onSave }) {
   const editing = Boolean(session);
   const live = session?.status === "live";
   const [form, setForm] = useState(() => editing
-    ? { course_id: session.course_id || "", title: session.title || "", description: session.description || "", scheduled_start: toLocalInput(session.scheduled_start), duration_minutes: durationMinutes(session) }
-    : { course_id: "", title: "", description: "", scheduled_start: "", duration_minutes: 60 });
+    ? { grade: session.grade ? String(session.grade) : "", educator_id: session.educator_id || "", title: session.title || "", description: session.description || "", scheduled_start: toLocalInput(session.scheduled_start), duration_minutes: durationMinutes(session) }
+    : { grade: "", educator_id: "", title: "", description: "", scheduled_start: "", duration_minutes: 60 });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
-  const course = courses.find((c) => c.id === form.course_id);
   const durations = DURATIONS.includes(Number(form.duration_minutes)) ? DURATIONS : [...DURATIONS, Number(form.duration_minutes)].sort((a, b) => a - b);
-  // A class's current course is always listed, even if the course list doesn't have it.
-  const courseOptions = editing && session.course_id && !course ? [{ id: session.course_id, title: session.course_title || "Current course", educator_name: session.educator_name }, ...courses] : courses;
+  // A class's current teacher is always listed, even if the teacher list doesn't have them.
+  const teacherOptions = editing && session.educator_id && !teachers.some((t) => t.id === session.educator_id)
+    ? [{ id: session.educator_id, name: session.educator_name || "Current teacher" }, ...teachers] : teachers;
 
   async function submit(event) {
     event?.preventDefault();
-    if (!form.course_id || form.title.trim().length < 3 || !form.scheduled_start) { setError("Choose a course, a title (3+ characters) and a start time."); return; }
-    if (course && !course.educator_id && course.id !== session?.course_id) { setError("This course has no teacher yet. Assign one before scheduling a class."); return; }
+    if (!form.grade || !form.educator_id || form.title.trim().length < 3 || !form.scheduled_start) { setError("Choose the class, a teacher, a title (3+ characters) and a start time."); return; }
     setSaving(true); setError("");
     try {
       if (editing) {
@@ -74,7 +76,7 @@ function ClassFormModal({ courses, session, onClose, onSave }) {
         if (Object.keys(changes).length === 0) { onClose(); return; }
         await onSave(changes);
       } else {
-        await onSave({ ...form, title: form.title.trim(), description: form.description.trim(), scheduled_start: new Date(form.scheduled_start).toISOString(), duration_minutes: Number(form.duration_minutes) });
+        await onSave({ ...form, grade: Number(form.grade), title: form.title.trim(), description: form.description.trim(), scheduled_start: new Date(form.scheduled_start).toISOString(), duration_minutes: Number(form.duration_minutes) });
       }
       onClose();
     } catch (err) { setError(err?.message || (editing ? "Couldn't save the changes." : "Couldn't schedule the class.")); } finally { setSaving(false); }
@@ -82,21 +84,28 @@ function ClassFormModal({ courses, session, onClose, onSave }) {
 
   const saveLabel = editing ? (saving ? "Saving…" : "Save changes") : (saving ? "Scheduling…" : "Schedule class");
   return (
-    <Modal title={editing ? "Edit live class" : "Schedule a live class"} subtitle="Live classes" onClose={onClose}
+    <Modal title={editing ? "Edit live class" : "Schedule a live class"} subtitle="Live classes" onClose={onClose} hideClose
       footer={<>
         <button type="button" className="ul-btn ul-btn--ghost" onClick={onClose}>Cancel</button>
         <button type="button" className="ul-btn ul-btn--primary" onClick={submit} disabled={saving}>{saveLabel}</button>
       </>}>
       <form className="ul-inst-form-grid" onSubmit={submit} noValidate>
         {live && <p className="ul-lc-hint ul-inst-field--full">This class is live, so only the title, description and duration can change.</p>}
-        <label className="ul-inst-field ul-inst-field--full">
-          <span className="ul-inst-field__label">Course</span>
-          <select value={form.course_id} onChange={set("course_id")} disabled={live}>
-            <option value="">Choose a course</option>
-            {courseOptions.map((c) => <option key={c.id} value={c.id}>{c.title}{c.grades?.length ? ` (${gradesLabel(c.grades)})` : ""}{c.educator_name ? ` · ${c.educator_name}` : " · no teacher"}</option>)}
+        <label className="ul-inst-field">
+          <span className="ul-inst-field__label">Class</span>
+          <select value={form.grade} onChange={set("grade")} disabled={live} aria-label="Class">
+            <option value="">Choose a class</option>
+            {GRADE_OPTIONS.map((g) => <option key={g} value={g}>Class {g}</option>)}
           </select>
         </label>
-        {course && !live && <p className="ul-lc-hint ul-inst-field--full">Taught by {course.educator_name || "no one yet"}. They start the class; enrolled students see it under Upcoming. {course.grades?.length ? `Only ${gradesLabel(course.grades)} students can join.` : "No class set on this course: every enrolled student can join."}</p>}
+        <label className="ul-inst-field">
+          <span className="ul-inst-field__label">Teacher</span>
+          <select value={form.educator_id} onChange={set("educator_id")} disabled={live} aria-label="Teacher">
+            <option value="">Choose a teacher</option>
+            {teacherOptions.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+        </label>
+        {form.grade && !live && <p className="ul-lc-hint ul-inst-field--full">Only Class {form.grade} students will see this class and can join it. The teacher starts it.</p>}
         <label className="ul-inst-field ul-inst-field--full">
           <span className="ul-inst-field__label">Title</span>
           <input value={form.title} onChange={set("title")} maxLength={150} placeholder="e.g. Chapter 4: Quadratic equations" />
@@ -140,7 +149,7 @@ const CONFIRM = {
 };
 
 export function AdminLiveClassesView({
-  courses = [], upcoming = [], past = [], loading, error, onRetry,
+  teachers = [], upcoming = [], past = [], loading, error, onRetry,
   onSchedule, onUpdate, onCancel, onDelete, onEnd, onJoin,
   tab: tabProp, onTabChange, scheduleOpen = false, onScheduleClose, now = new Date(),
 }) {
@@ -163,7 +172,7 @@ export function AdminLiveClassesView({
       : tab === "live" ? upcoming.filter((s) => s.status === "live")
       : tab === "past" ? past : [...upcoming, ...past];
     const q = search.trim().toLowerCase();
-    return q ? list.filter((s) => [s.title, s.course_title, s.educator_name].some((v) => String(v || "").toLowerCase().includes(q))) : list;
+    return q ? list.filter((s) => [s.title, classLabel(s), s.educator_name].some((v) => String(v || "").toLowerCase().includes(q))) : list;
   }, [tab, upcoming, past, search]);
 
   const liveNow = upcoming.filter((s) => s.status === "live");
@@ -192,7 +201,7 @@ export function AdminLiveClassesView({
       <div className="ul-edu-header">
         <div>
           <h2 className="ul-edu-header__title">Live Classes</h2>
-          <p className="ul-edu-header__subtitle">Every live class across all courses. Schedule, edit, cancel or delete a class, and join or end one that's live.</p>
+          <p className="ul-edu-header__subtitle">Every live class on the platform. Schedule a class for a school class (Class 1 to 12), edit, cancel or delete it, and join or end one that's live.</p>
         </div>
         <button type="button" className="ul-btn ul-btn--primary" onClick={() => setScheduling(true)}>+ Schedule class</button>
       </div>
@@ -218,7 +227,7 @@ export function AdminLiveClassesView({
       <div className="ul-edu-toolbar">
         <label className="ul-edu-search">
           <IconSearch size={14} color="var(--color-text-muted)" />
-          <input type="text" placeholder="Search class, course or teacher…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search live classes" />
+          <input type="text" placeholder="Search title, class or teacher…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search live classes" />
         </label>
       </div>
 
@@ -232,7 +241,7 @@ export function AdminLiveClassesView({
               <tbody>
                 {rows.map((s) => (
                   <tr key={s.id}>
-                    <td><div className="ul-lc-title">{s.title}</div><div className="ul-lc-sub">{s.course_title || "—"}</div></td>
+                    <td><div className="ul-lc-title">{s.title}</div><div className="ul-lc-sub">{classLabel(s)}</div></td>
                     <td>{s.educator_name || "—"}</td>
                     <td>{dateTime(s.actual_start || s.scheduled_start)}</td>
                     <td>{durationMinutes(s)} min</td>
@@ -241,9 +250,12 @@ export function AdminLiveClassesView({
                     <td className="ul-lc-actions">
                       {s.status === "live" && onJoin && <button type="button" className="ul-btn ul-btn--primary" onClick={() => onJoin(s)} aria-label={`Join ${s.title}`}>Join</button>}
                       {(s.status === "scheduled" || s.status === "live") && onUpdate && <button type="button" className="ul-btn ul-btn--ghost" onClick={() => setEditing(s)} aria-label={`Edit ${s.title}`}>Edit</button>}
-                      {s.status === "scheduled" && <button type="button" className="ul-btn ul-btn--ghost" onClick={() => ask("cancel", s)}>Cancel</button>}
-                      {(s.status === "scheduled" || s.status === "cancelled") && onDelete && <button type="button" className="ul-btn ul-btn--danger" onClick={() => ask("delete", s)} aria-label={`Delete ${s.title}`}>Delete</button>}
-                      {s.status === "live" && <button type="button" className="ul-btn ul-btn--danger" onClick={() => ask("end", s)}>End class</button>}
+                      {/* Cancel, Delete and End class live in the ⋯ menu only (no duplicate buttons). */}
+                      <RowActionsMenu label={`More actions for ${s.title}`} items={[
+                        s.status === "scheduled" && onCancel && { label: "Cancel class", onClick: () => ask("cancel", s) },
+                        (s.status === "scheduled" || s.status === "cancelled") && onDelete && { label: "Delete class", danger: true, onClick: () => ask("delete", s) },
+                        s.status === "live" && onEnd && { label: "End class", danger: true, onClick: () => ask("end", s) },
+                      ]} />
                     </td>
                   </tr>
                 ))}
@@ -252,9 +264,9 @@ export function AdminLiveClassesView({
           )}
       </div>
 
-      {showSchedule && <ClassFormModal courses={courses} onClose={closeSchedule}
-        onSave={async (input) => { await onSchedule(input); flash("Class scheduled. Enrolled students can see it now."); }} />}
-      {editing && <ClassFormModal courses={courses} session={editing} onClose={() => setEditing(null)}
+      {showSchedule && <ClassFormModal teachers={teachers} onClose={closeSchedule}
+        onSave={async (input) => { await onSchedule(input); flash(`Class scheduled. Class ${input.grade} students can see it now.`); }} />}
+      {editing && <ClassFormModal teachers={teachers} session={editing} onClose={() => setEditing(null)}
         onSave={async (changes) => { await onUpdate(editing, changes); flash(`"${changes.title || editing.title}" was updated.`); }} />}
 
       <ConfirmModal open={!!confirm} tone="danger" confirmDisabled={busy}
@@ -284,10 +296,10 @@ export default function AdminLiveClasses({ view = "upcoming" }) {
   }, [load]);
   const reload = () => { setState((s) => ({ ...s, loading: true, error: "" })); load(); };
   const after = (fn) => async (...args) => { await fn(...args); load(); };
-  const { courses, upcoming, past } = state.data;
+  const { teachers, upcoming, past } = state.data;
   const scheduleOpen = view === "schedule";
   return (
-    <AdminLiveClassesView courses={courses} upcoming={upcoming} past={past} loading={state.loading} error={state.error} onRetry={reload}
+    <AdminLiveClassesView teachers={teachers} upcoming={upcoming} past={past} loading={state.loading} error={state.error} onRetry={reload}
       tab={scheduleOpen ? "upcoming" : view} onTabChange={(key) => navigate(TAB_PATHS[key])}
       scheduleOpen={scheduleOpen} onScheduleClose={() => { if (scheduleOpen) navigate(TAB_PATHS.upcoming, { replace: true }); }}
       onSchedule={after((input) => scheduleLiveClass(input))}

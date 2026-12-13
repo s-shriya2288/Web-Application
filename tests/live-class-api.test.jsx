@@ -46,13 +46,15 @@ describe("100ms webhooks", () => {
 });
 
 describe("scheduling input", () => {
-  const ok = { course_id: "11111111-1111-1111-1111-111111111111", title: "Algebra", scheduled_start: "2026-12-10T10:00:00Z", duration_minutes: 90 };
+  const ok = { grade: 8, title: "Algebra", scheduled_start: "2026-12-10T10:00:00Z", duration_minutes: 90 };
   it("accepts a valid class and computes the end", () => {
     const v = validateSchedule(ok);
     expect(v.end.toISOString()).toBe("2026-12-10T11:30:00.000Z");
+    expect(v.grade).toBe(8);
   });
   it("rejects bad input", () => {
-    expect(() => validateSchedule({ ...ok, course_id: "x" })).toThrow("Choose a course.");
+    expect(() => validateSchedule({ ...ok, grade: undefined })).toThrow("Choose which class this is for.");
+    expect(() => validateSchedule({ ...ok, grade: 13 })).toThrow("Choose which class this is for.");
     expect(() => validateSchedule({ ...ok, title: "a" })).toThrow(/Title/);
     expect(() => validateSchedule({ ...ok, duration_minutes: 5 })).toThrow(/Duration/);
   });
