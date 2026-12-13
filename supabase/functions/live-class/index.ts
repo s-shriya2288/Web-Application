@@ -165,7 +165,7 @@ Deno.serve(async (req) => {
 
       const [{ data: upcoming }, { data: mine }] = await Promise.all([
         courseIds.length
-          ? admin.from("live_sessions").select(SESSION_COLUMNS).in("course_id", courseIds).in("status", ["scheduled", "live"]).gt("scheduled_end", now).order("scheduled_start").limit(100)
+          ? admin.from("live_sessions").select(SESSION_COLUMNS).in("course_id", courseIds).or(`status.eq.live,and(status.eq.scheduled,scheduled_end.gt.${now})`).order("scheduled_start").limit(100)
           : Promise.resolve({ data: [] }),
         attendedIds.length
           ? admin.from("live_sessions").select(SESSION_COLUMNS).in("id", attendedIds).order("scheduled_start", { ascending: false }).limit(200)
