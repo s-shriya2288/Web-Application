@@ -4,8 +4,8 @@ import { useState } from "react";
 import Button from "../ui/Button";
 import Modal from "../ui/Modal";
 import { VideoIcon } from "../ui/icons";
-import { DURATIONS, classChanges, durationMinutes, toLocalInput, whenLabel } from "../../services/liveClassTime";
-import { gradesLabel } from "../../services/liveClassEligibility";
+import { DURATIONS, classChanges, classLabel, durationMinutes, toLocalInput, whenLabel } from "../../services/liveClassTime";
+import { GRADE_OPTIONS } from "../../services/liveClassEligibility";
 
 // Shown when a student tries to join a class that isn't for their school class
 // (the live-class function refuses it too: code "not_eligible").
@@ -52,7 +52,7 @@ function ClassCard({ session, right, meta }) {
   return (
     <li className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
       <div className="min-w-0">
-        <p className="text-xs font-semibold uppercase tracking-wide text-text/45">{session.course_title || "Live class"}</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-text/45">{classLabel(session)}</p>
         <p className="mt-0.5 truncate font-display text-lg font-semibold text-text">{session.title}</p>
         <p className="mt-1 text-sm text-text/55">{meta}</p>
       </div>
@@ -129,7 +129,7 @@ function StudentClassCard({ session, meta, right, index }) {
       <div className="flex min-w-0 items-start gap-3.5">
         <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${S_TINTS[index % S_TINTS.length]}`} aria-hidden="true"><VideoIcon className="h-5 w-5" /></span>
         <div className="min-w-0">
-          <p className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-(--lp-muted)">{session.course_title || "Live class"}</p>
+          <p className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-(--lp-muted)">{session.grade ? `Class ${session.grade}` : "Live class"}</p>
           <p className="mt-0.5 truncate font-display text-[17px] font-semibold leading-snug tracking-tight text-(--lp-ink)">{session.title}</p>
           <p className="mt-1 text-sm text-(--lp-muted)">{meta}</p>
         </div>
@@ -139,8 +139,9 @@ function StudentClassCard({ session, meta, right, index }) {
   );
 }
 
-// Student: "Upcoming" (enrolled courses) and "My live classes" (classes they attended).
-export function StudentLiveClassesView({ upcoming = [], mine = [], loading, error, onRetry, onJoin, now = new Date(), initialTab = "upcoming" }) {
+// Student: "Upcoming" (classes for their own school class) and "My live classes"
+// (classes they attended). myGrade null = their profile has no class yet.
+export function StudentLiveClassesView({ upcoming = [], mine = [], myGrade, loading, error, onRetry, onJoin, now = new Date(), initialTab = "upcoming" }) {
   const [tab, setTab] = useState(initialTab);
   const [blocked, setBlocked] = useState(null); // the class a student can't join
   const join = (s) => (s.eligible === false ? setBlocked(s) : onJoin(s));
@@ -161,10 +162,12 @@ export function StudentLiveClassesView({ upcoming = [], mine = [], loading, erro
       <div>
         <StudentStatus loading={loading} error={error} onRetry={onRetry} />
         {!loading && !error && tab === "upcoming" && (upcoming.length === 0
-          ? <StudentEmpty title="No upcoming live classes" body="When a teacher of your courses schedules a class, it shows up here." />
+          ? (myGrade === null
+            ? <StudentEmpty title="Add your class to see live classes" body="Live classes are for one class each (for example Class 10). Add your class in Account, then come back here." />
+            : <StudentEmpty title="No upcoming live classes" body={myGrade ? `When a teacher schedules a class for Class ${myGrade}, it shows up here.` : "When a teacher schedules a class for your class, it shows up here."} />)
           : <ul className="space-y-3">{upcoming.map((s, i) => (
             <StudentClassCard key={s.id} session={s} index={i}
-              meta={`${dateTime(s.scheduled_start)} · ${minutesBetween(s.scheduled_start, s.scheduled_end)} min${s.course_grades?.length ? ` · For ${gradesLabel(s.course_grades)}` : ""}`}
+              meta={`${dateTime(s.scheduled_start)} · ${minutesBetween(s.scheduled_start, s.scheduled_end)} min`}
               right={<>
                 {s.eligible === false && <span className="rounded-full bg-(--lp-grey) px-3 py-1 text-xs font-semibold text-(--lp-muted) ring-1 ring-(--lp-line)">Not for your class</span>}
                 {s.status === "live"
@@ -187,18 +190,17 @@ export function StudentLiveClassesView({ upcoming = [], mine = [], loading, erro
 
 const fieldClass = "mt-1.5 w-full rounded-xl border border-text/15 px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/30 disabled:opacity-60";
 
-// Teacher: edit one of their classes. A live class keeps its course and start time.
-function EditClassModal({ session, courses, onClose, onSave }) {
+// Teacher: edit one of their classes. A live class keeps its class and start time.
+function EditClassModal({ session, onClose, onSave }) {
   const live = session.status === "live";
-  const [form, setForm] = useState({ course_id: session.course_id || "", title: session.title || "", description: session.description || "", scheduled_start: toLocalInput(session.scheduled_start), duration_minutes: durationMinutes(session) });
+  const [form, setForm] = useState({ grade: session.grade ? String(session.grade) : "", title: session.title || "", description: session.description || "", scheduled_start: toLocalInput(session.scheduled_start), duration_minutes: durationMinutes(session) });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const durations = DURATIONS.includes(Number(form.duration_minutes)) ? DURATIONS : [...DURATIONS, Number(form.duration_minutes)].sort((a, b) => a - b);
-  const courseOptions = courses.some((c) => c.id === session.course_id) ? courses : [{ id: session.course_id, title: session.course_title || "Current course" }, ...courses];
 
   async function save() {
-    if (form.title.trim().length < 3 || !form.scheduled_start) { setError("Enter a title (3+ characters) and a start time."); return; }
+    if (!form.grade || form.title.trim().length < 3 || !form.scheduled_start) { setError("Choose the class, a title (3+ characters) and a start time."); return; }
     const changes = classChanges(session, form);
     if (Object.keys(changes).length === 0) { onClose(); return; }
     setSaving(true); setError("");
@@ -206,15 +208,16 @@ function EditClassModal({ session, courses, onClose, onSave }) {
   }
 
   return (
-    <Modal open onClose={onClose} title="Edit live class" footer={<>
+    <Modal open onClose={onClose} hideClose title="Edit live class" footer={<>
       <Button variant="secondary" onClick={onClose}>Cancel</Button>
       <Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>
     </>}>
       <div className="grid gap-3 sm:grid-cols-2">
         {live && <p className="text-sm text-text/60 sm:col-span-2">This class is live, so only the title, description and duration can change.</p>}
-        <label className="block text-sm font-semibold text-text sm:col-span-2">Course
-          <select value={form.course_id} onChange={set("course_id")} disabled={live} className={fieldClass}>
-            {courseOptions.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+        <label className="block text-sm font-semibold text-text sm:col-span-2">Class
+          <select value={form.grade} onChange={set("grade")} disabled={live} className={fieldClass}>
+            <option value="">Choose a class</option>
+            {GRADE_OPTIONS.map((g) => <option key={g} value={g}>Class {g}</option>)}
           </select>
         </label>
         <label className="block text-sm font-semibold text-text sm:col-span-2">Title
@@ -245,9 +248,9 @@ const TEACHER_CONFIRM = {
 const smallButton = "rounded-xl border border-text/15 px-3 py-2 text-sm font-semibold text-text/70 hover:bg-text/5";
 const smallDanger = "rounded-xl border border-danger/30 px-3 py-2 text-sm font-semibold text-danger hover:bg-danger/10";
 
-// Teacher: schedule a class for one of their courses, start, edit, cancel or
+// Teacher: schedule a class for a school class (1-12), start, edit, cancel or
 // delete it, see past classes.
-export function TeacherLiveClassesView({ courses = [], upcoming = [], past = [], loading, error, onRetry, onSchedule, onStart, onUpdate, onCancel, onDelete, now = new Date() }) {
+export function TeacherLiveClassesView({ upcoming = [], past = [], loading, error, onRetry, onSchedule, onStart, onUpdate, onCancel, onDelete, now = new Date() }) {
   const [editing, setEditing] = useState(null);
   const [confirm, setConfirm] = useState(null); // { kind: "cancel" | "delete", session }
   const [busy, setBusy] = useState(false);
@@ -258,17 +261,17 @@ export function TeacherLiveClassesView({ courses = [], upcoming = [], past = [],
     catch (err) { setActionError(err?.message || "That didn't work. Try again."); } finally { setBusy(false); }
   }
   const ask = (kind, session) => { setActionError(""); setConfirm({ kind, session }); };
-  const [form, setForm] = useState({ course_id: "", title: "", description: "", scheduled_start: "", duration_minutes: 60 });
+  const [form, setForm] = useState({ grade: "", title: "", description: "", scheduled_start: "", duration_minutes: 60 });
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   async function submit(event) {
     event.preventDefault();
-    if (!form.course_id || form.title.trim().length < 3 || !form.scheduled_start) { setFormError("Choose a course, a title (3+ characters) and a start time."); return; }
+    if (!form.grade || form.title.trim().length < 3 || !form.scheduled_start) { setFormError("Choose the class, a title (3+ characters) and a start time."); return; }
     setSaving(true); setFormError("");
     try {
-      await onSchedule({ ...form, title: form.title.trim(), description: form.description.trim(), scheduled_start: new Date(form.scheduled_start).toISOString(), duration_minutes: Number(form.duration_minutes) });
+      await onSchedule({ ...form, grade: Number(form.grade), title: form.title.trim(), description: form.description.trim(), scheduled_start: new Date(form.scheduled_start).toISOString(), duration_minutes: Number(form.duration_minutes) });
       setForm((f) => ({ ...f, title: "", description: "", scheduled_start: "" }));
     } catch (err) { setFormError(err?.message || "Couldn't schedule the class."); } finally { setSaving(false); }
   }
@@ -277,19 +280,16 @@ export function TeacherLiveClassesView({ courses = [], upcoming = [], past = [],
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <h1 className="font-display text-2xl font-bold text-text">Live classes</h1>
-      <p className="mt-1 text-sm text-text/55">Schedule a lecture for a course. Enrolled students see it under Upcoming, then watch live and chat.</p>
+      <p className="mt-1 text-sm text-text/55">Schedule a lecture for a class (Class 1 to 12). Students of that class see it under Upcoming, then watch live and chat.</p>
 
       <form onSubmit={submit} className="mt-6 grid gap-3 rounded-2xl bg-white p-5 shadow-sm sm:grid-cols-2" noValidate>
         <h2 className="font-semibold text-text sm:col-span-2">Schedule a class</h2>
-        <label className="block text-sm font-semibold text-text">Course
-          <select value={form.course_id} onChange={set("course_id")} className={field}>
-            <option value="">Choose a course</option>
-            {courses.map((c) => <option key={c.id} value={c.id}>{c.title}{c.grades?.length ? ` (${gradesLabel(c.grades)})` : ""}</option>)}
+        <label className="block text-sm font-semibold text-text">Class
+          <select value={form.grade} onChange={set("grade")} className={field}>
+            <option value="">Choose a class</option>
+            {GRADE_OPTIONS.map((g) => <option key={g} value={g}>Class {g}</option>)}
           </select>
-          {(() => {
-            const grades = courses.find((c) => c.id === form.course_id)?.grades;
-            return form.course_id ? <span className="mt-1 block text-xs font-normal text-text/55">{grades?.length ? `Only ${gradesLabel(grades)} students can join.` : "No class set on this course: every enrolled student can join."}</span> : null;
-          })()}
+          {form.grade ? <span className="mt-1 block text-xs font-normal text-text/55">Only Class {form.grade} students will see this class and can join it.</span> : null}
         </label>
         <label className="block text-sm font-semibold text-text">Title
           <input value={form.title} onChange={set("title")} maxLength={150} placeholder="e.g. Chapter 4: Quadratic equations" className={field} />
@@ -338,7 +338,7 @@ export function TeacherLiveClassesView({ courses = [], upcoming = [], past = [],
         )}
       </div>
 
-      {editing && <EditClassModal session={editing} courses={courses} onClose={() => setEditing(null)} onSave={(changes) => onUpdate(editing, changes)} />}
+      {editing && <EditClassModal session={editing} onClose={() => setEditing(null)} onSave={(changes) => onUpdate(editing, changes)} />}
       <Modal open={Boolean(confirm)} onClose={() => !busy && setConfirm(null)} title={confirm ? TEACHER_CONFIRM[confirm.kind].title : ""} footer={<>
         <Button variant="secondary" onClick={() => setConfirm(null)} disabled={busy}>Keep it</Button>
         <Button onClick={runConfirm} disabled={busy}>{busy ? "Working…" : confirm ? TEACHER_CONFIRM[confirm.kind].label : ""}</Button>

@@ -117,7 +117,30 @@ src/services/hms/classExtras.js). Not in the simulated meeting.
 viewer-realtime can read and answer polls. If a button says the role isn't
 allowed, check the template's role permissions in the 100ms dashboard.
 
-## Who can join: class eligibility (2026-12-10)
+## Classes are for a school class, not a course (2026-12-13)
+
+Replaces the course-based rule below for new classes.
+
+- Scheduling picks a **Class (1 to 12)**, no course. Teachers schedule for
+  themselves; admins also pick the **Teacher** (profiles with role educator /
+  head_teacher). Editing can change class and teacher while the class is
+  scheduled, not once it's live.
+- Storage: new table `live_class_grades (session_id PK -> live_sessions ON DELETE
+  CASCADE, grade 1-12)`, migration `20261213090000_admin_live_class_grades.sql`
+  (RLS on, no policies; only the function reads/writes it). `live_sessions.course_id`
+  stays empty for new classes. Rollback: `scripts/rollback_20261213090000_admin_live_class_grades.sql`.
+- Students: `list` returns only upcoming classes whose grade equals their
+  `student_profiles.grade` (plus `my_grade`; null shows "Add your class to see
+  live classes"). Enrollment no longer matters. `join` refuses other classes with
+  403 `not_eligible`, and classes with no grade ("This class isn't open to
+  students yet"). Admins and the class's teacher can always join.
+- Older classes (scheduled for a course, no grade) show "No class set" to admins
+  and teachers and are hidden from students until someone edits them and picks a class.
+- Admin page: Join and Edit are buttons; Cancel class / Delete class / End class
+  are in the row ⋯ menu only. The schedule / edit pop-up has no ✕ (Cancel button
+  only); the shared `ui/Modal` got an optional `hideClose`.
+
+## Who can join: class eligibility (2026-12-10) (superseded 2026-12-13)
 
 A student may only join a live class meant for their school class. Before this,
 any student enrolled in the course could join (e.g. a Class 10 student enrolled in

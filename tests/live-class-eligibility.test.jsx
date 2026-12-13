@@ -62,30 +62,39 @@ describe("class grades", () => {
   });
 });
 
-describe("local demo store applies the same rule", () => {
+describe("local demo store: classes are for one school class", () => {
   let db;
   beforeEach(() => { db = seed(); });
   const startClass12 = () => run(db, "join", { session_id: "demo-s4", portal: "teacher" }); // Class 12 Physics
+  const ids = (grade) => run(db, "list", { portal: "student", student_grade: grade }).upcoming.map((s) => s.id);
 
   it("refuses a Class 10 student and lets a Class 12 student in", () => {
     startClass12();
-    expect(() => run(db, "join", { session_id: "demo-s4", portal: "student", grade: "10th Grade" })).toThrow(/only for Class 12 students/);
-    try { run(db, "join", { session_id: "demo-s4", portal: "student", grade: "10th Grade" }); } catch (e) { expect(e.code).toBe("not_eligible"); }
-    expect(run(db, "join", { session_id: "demo-s4", portal: "student", grade: "12th Grade" })).toMatchObject({ role: "student" });
+    expect(() => run(db, "join", { session_id: "demo-s4", portal: "student", student_grade: "10th Grade" })).toThrow(/only for Class 12 students/);
+    try { run(db, "join", { session_id: "demo-s4", portal: "student", student_grade: "10th Grade" }); } catch (e) { expect(e.code).toBe("not_eligible"); }
+    expect(run(db, "join", { session_id: "demo-s4", portal: "student", student_grade: "12th Grade" })).toMatchObject({ role: "student" });
   });
 
-  it("marks each upcoming class for the student", () => {
-    const { upcoming } = run(db, "list", { portal: "student", grade: "10th Grade" });
-    expect(upcoming.find((s) => s.id === "demo-s4")).toMatchObject({ eligible: false, course_grades: [12] });
-    expect(upcoming.find((s) => s.id === "demo-s1")).toMatchObject({ eligible: true, not_eligible_message: null });
+  it("shows each student only the classes for their own class", () => {
+    expect(ids("10th Grade")).toEqual(expect.arrayContaining(["demo-s1", "demo-s2", "demo-s3"]));
+    expect(ids("10th Grade")).not.toContain("demo-s4"); // Class 12
+    expect(ids("10th Grade")).not.toContain("demo-s8"); // Class 8
+    expect(ids("8th Grade")).toEqual(["demo-s8"]);
+    expect(ids("12th Grade")).toEqual(["demo-s4"]);
+    expect(run(db, "list", { portal: "student", student_grade: "10th Grade" }).my_grade).toBe(10);
+  });
+
+  it("a student with no class on their profile sees nothing and is told why", () => {
+    const res = run(db, "list", { portal: "student", student_grade: null });
+    expect(res).toMatchObject({ my_grade: null, upcoming: [] });
   });
 
   it("keeps a live class on the student's list after its planned end time", () => {
     const late = db.sessions.find((s) => s.id === "demo-s1");
     late.scheduled_end = new Date(Date.now() - 5 * 60000).toISOString(); // running over time
-    expect(run(db, "list", { portal: "student", grade: "10th Grade" }).upcoming.map((s) => s.id)).toContain("demo-s1");
+    expect(ids("10th Grade")).toContain("demo-s1");
     late.status = "scheduled"; // a class that never started and is past its end is gone
-    expect(run(db, "list", { portal: "student", grade: "10th Grade" }).upcoming.map((s) => s.id)).not.toContain("demo-s1");
+    expect(ids("10th Grade")).not.toContain("demo-s1");
   });
 
   it("an admin can still join any live class", () => {
@@ -93,15 +102,19 @@ describe("local demo store applies the same rule", () => {
     expect(run(db, "join", { session_id: "demo-s4", portal: "admin" })).toMatchObject({ role: "admin" });
   });
 
-  it("tells teachers and admins which class each course is for", () => {
-    expect(run(db, "list", { portal: "teacher" }).courses.find((c) => c.id === "demo-c3").grades).toEqual([12]);
-    expect(run(db, "list", { portal: "admin" }).courses.find((c) => c.id === "demo-c1").grades).toEqual([10]);
+  it("schedules for a class and a teacher; admins get the teacher list", () => {
+    const { session } = run(db, "schedule", { portal: "admin", grade: 8, educator_id: "demo-t2", title: "Ratios", scheduled_start: new Date(Date.now() + 3600000).toISOString(), duration_minutes: 45 });
+    expect(session).toMatchObject({ grade: 8, educator_id: "demo-t2" });
+    expect(ids("8th Grade")).toContain(session.id);
+    expect(() => run(db, "schedule", { portal: "admin", grade: 0, educator_id: "demo-t2", title: "Ratios", scheduled_start: new Date().toISOString() })).toThrow("Choose which class this is for.");
+    expect(() => run(db, "schedule", { portal: "admin", grade: 8, title: "Ratios", scheduled_start: new Date().toISOString() })).toThrow("Choose a teacher.");
+    expect(run(db, "list", { portal: "admin" }).teachers.map((t) => t.id)).toEqual(["demo-t1", "demo-t2"]);
   });
 });
 
 const liveClass = (extra) => ({
-  id: "s1", title: "Electrostatics", status: "live", course_title: "Class 12 Physics",
-  scheduled_start: "2026-12-10T10:00:00Z", scheduled_end: "2026-12-10T11:00:00Z", course_grades: [12], ...extra,
+  id: "s1", title: "Electrostatics", status: "live", grade: 12,
+  scheduled_start: "2026-12-10T10:00:00Z", scheduled_end: "2026-12-10T11:00:00Z", ...extra,
 });
 
 describe("student pages", () => {
@@ -110,7 +123,7 @@ describe("student pages", () => {
     const blocked = liveClass({ eligible: false, not_eligible_message: "This class is only for Class 12 students. You're in Class 10, so you can't join this class." });
     render(<StudentLiveClassesView upcoming={[blocked]} onJoin={onJoin} />);
     expect(screen.getByText("Not for your class")).toBeInTheDocument();
-    expect(screen.getByText(/For Class 12/)).toBeInTheDocument();
+    expect(screen.getByText("Class 12")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Join class" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("You're not eligible for this class")).toBeInTheDocument();
@@ -126,6 +139,14 @@ describe("student pages", () => {
     expect(screen.queryByText("Not for your class")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Join class" }));
     expect(onJoin).toHaveBeenCalled();
+  });
+
+  it("asks a student with no class on their profile to add it", () => {
+    render(<StudentLiveClassesView upcoming={[]} myGrade={null} onJoin={vi.fn()} />);
+    expect(screen.getByText("Add your class to see live classes")).toBeInTheDocument();
+    cleanup();
+    render(<StudentLiveClassesView upcoming={[]} myGrade={8} onJoin={vi.fn()} />);
+    expect(screen.getByText(/schedules a class for Class 8/)).toBeInTheDocument();
   });
 
   it("doesn't remind a student about classes that aren't for them", () => {

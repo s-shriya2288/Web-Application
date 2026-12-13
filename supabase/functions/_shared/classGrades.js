@@ -8,8 +8,14 @@
 // ["Class 9-10"]); if it has none, a class number in the course title
 // ("Class 12 Physics", "Grade 10 Maths", "12th Chemistry").
 // A course with no class at all is open to every enrolled student.
+//
+// Since 2026-12-13 a live class is scheduled for one grade directly
+// (live_class_grades.grade); pass [grade] instead of a course.
 
 const inRange = (n) => Number.isInteger(n) && n >= 1 && n <= 12;
+
+// The classes a live class can be scheduled for: 1..12.
+export const GRADE_OPTIONS = Array.from({ length: 12 }, (_, i) => i + 1);
 
 // "10th Grade" / "Grade 10" / "Class 10" / "10" -> 10. Anything else -> null.
 export function gradeNumber(value) {
@@ -52,8 +58,9 @@ export function gradesLabel(grades) {
 }
 
 // { eligible: true } or { eligible: false, reason: "wrong_grade" | "no_grade", message, ... }.
-export function classEligibility(studentGrade, course) {
-  const grades = courseGrades(course);
+// `target` is a list of grades ([8]) or a course (its grades, see courseGrades).
+export function classEligibility(studentGrade, target) {
+  const grades = Array.isArray(target) ? target.map(Number).filter(inRange) : courseGrades(target);
   if (!grades.length) return { eligible: true, course_grades: [] };
   const mine = gradeNumber(studentGrade);
   const forWhom = gradesLabel(grades);

@@ -19,6 +19,9 @@ export function whenLabel(session, now = new Date()) {
 
 const DAY = 24 * 60 * 60 * 1000;
 
+// "Class 8" for a class's grade; "No class set" for older classes without one.
+export const classLabel = (s) => (s?.grade ? `Class ${s.grade}` : "No class set");
+
 // Live classes first, then the soonest ones in the next 7 days; at most `limit`.
 export function pickReminders(upcoming = [], now = new Date(), limit = 3) {
   // Classes that aren't for the student's class aren't reminded about.
@@ -39,7 +42,8 @@ export function toLocalInput(value) {
   const pad = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
-// What to send for an edit: only the fields that changed (a live class can't move its start or course).
+// What to send for an edit: only the fields that changed (a live class can't
+// move its start, class or teacher).
 export function classChanges(session, form) {
   const out = {};
   const title = form.title.trim();
@@ -47,7 +51,8 @@ export function classChanges(session, form) {
   const description = (form.description || "").trim();
   if (description !== (session.description || "")) out.description = description;
   if (session.status !== "live") {
-    if (form.course_id && form.course_id !== session.course_id) out.course_id = form.course_id;
+    if (form.grade && Number(form.grade) !== Number(session.grade)) out.grade = Number(form.grade);
+    if (form.educator_id && form.educator_id !== session.educator_id) out.educator_id = form.educator_id;
     if (form.scheduled_start && form.scheduled_start !== toLocalInput(session.scheduled_start)) out.scheduled_start = new Date(form.scheduled_start).toISOString();
   }
   if (Number(form.duration_minutes) !== durationMinutes(session)) out.duration_minutes = Number(form.duration_minutes);

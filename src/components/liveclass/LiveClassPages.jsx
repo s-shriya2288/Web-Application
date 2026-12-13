@@ -25,7 +25,7 @@ export function StudentLiveClasses() {
   const navigate = useNavigate();
   const { loading, error, data, reload } = useLiveClasses("student");
   return (
-    <StudentLiveClassesView upcoming={data.upcoming} mine={data.mine} loading={loading} error={error} onRetry={reload}
+    <StudentLiveClassesView upcoming={data.upcoming} mine={data.mine} myGrade={data.my_grade} loading={loading} error={error} onRetry={reload}
         onJoin={(s) => navigate(`/student/live-class/${s.id}`)} />
   );
 }
@@ -34,7 +34,7 @@ export function TeacherLiveClasses() {
   const navigate = useNavigate();
   const { loading, error, data, reload } = useLiveClasses("teacher");
   return (
-    <TeacherLiveClassesView courses={data.courses} upcoming={data.upcoming} past={data.past} loading={loading} error={error} onRetry={reload}
+    <TeacherLiveClassesView upcoming={data.upcoming} past={data.past} loading={loading} error={error} onRetry={reload}
         onSchedule={async (input) => { await scheduleLiveClass(input); reload(); }}
         onStart={(s) => navigate(`/teacher/live-class/${s.id}`)}
         onUpdate={async (s, changes) => { await updateLiveClass(s.id, changes); reload(); }}
