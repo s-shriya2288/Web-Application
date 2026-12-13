@@ -17,7 +17,7 @@ afterEach(cleanup);
 
 const now = new Date("2026-12-06T10:00:00Z");
 const row = (id, title, status, extra = {}) => ({
-  id, title, status, grade: 10, educator_id: "t1", educator_name: "Ms. Priya Sharma",
+  id, title, status, grade: "Class 10", educator_id: "t1", educator_name: "Ms. Priya Sharma",
   scheduled_start: "2026-12-06T11:00:00Z", scheduled_end: "2026-12-06T12:00:00Z", attendee_count: 0, ...extra,
 });
 
@@ -30,6 +30,7 @@ const openMenu = (title) => {
 describe("admin live classes page", () => {
   const props = () => ({
     teachers: [{ id: "t1", name: "Ms. Priya Sharma" }, { id: "t2", name: "Mr. Arjun Verma" }],
+    me: { id: "admin1", name: "Ananya" },
     upcoming: [row("s1", "Quadratic equations", "live", { attendee_count: 12 }), row("s2", "Light", "scheduled")],
     past: [row("s3", "Polynomials", "ended", { attendee_count: 30 }), row("s4", "Moved class", "cancelled")],
     now, onRetry: vi.fn(), onSchedule: vi.fn().mockResolvedValue(), onCancel: vi.fn().mockResolvedValue(), onEnd: vi.fn().mockResolvedValue(),
@@ -37,7 +38,7 @@ describe("admin live classes page", () => {
   });
 
   it("shows Join / Edit as buttons and Cancel / Delete / End only in the ⋯ menu", () => {
-    render(<AdminLiveClassesView {...props()} tab="all" />);
+    const { rerender } = render(<AdminLiveClassesView {...props()} tab="upcoming" />);
     expect(screen.getByRole("button", { name: "Join Quadratic equations" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit Quadratic equations" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument(); // no duplicate Cancel button
@@ -46,13 +47,14 @@ describe("admin live classes page", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(openMenu("Light")).toEqual(["Cancel class", "Delete class"]);
     fireEvent.keyDown(document, { key: "Escape" });
+    rerender(<AdminLiveClassesView {...props()} tab="past" />);
     expect(openMenu("Moved class")).toEqual(["Delete class"]);
     expect(screen.queryByRole("button", { name: "More actions for Polynomials" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit Polynomials" })).not.toBeInTheDocument();
   });
 
   it("shows which class each live class is for", () => {
-    render(<AdminLiveClassesView {...props()} upcoming={[row("s9", "Fractions", "scheduled", { grade: 8 }), row("s10", "Old one", "scheduled", { grade: null })]} />);
+    render(<AdminLiveClassesView {...props()} upcoming={[row("s9", "Fractions", "scheduled", { grade: "Class 8" }), row("s10", "Old one", "scheduled", { grade: null })]} />);
     const table = screen.getByRole("table");
     expect(within(table).getByText("Class 8")).toBeInTheDocument();
     expect(within(table).getByText("No class set")).toBeInTheDocument();
@@ -80,13 +82,13 @@ describe("admin live classes page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit Light" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByRole("textbox", { name: "Title" })).toHaveValue("Light");
-    expect(within(dialog).getByRole("combobox", { name: "Class" })).toHaveValue("10");
+    expect(within(dialog).getByRole("combobox", { name: "Class" })).toHaveValue("Class 10");
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Title" }), { target: { value: "Light and optics" } });
-    fireEvent.change(within(dialog).getByRole("combobox", { name: "Class" }), { target: { value: "8" } });
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Class" }), { target: { value: "Class 8" } });
     fireEvent.change(within(dialog).getByRole("combobox", { name: "Teacher" }), { target: { value: "t2" } });
-    fireEvent.change(within(dialog).getByRole("combobox", { name: "Duration" }), { target: { value: "90" } });
+    fireEvent.change(within(dialog).getByRole("spinbutton", { name: "Duration (minutes)" }), { target: { value: "75" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
-    await waitFor(() => expect(p.onUpdate).toHaveBeenCalledWith(p.upcoming[1], { title: "Light and optics", grade: 8, educator_id: "t2", duration_minutes: 90 }));
+    await waitFor(() => expect(p.onUpdate).toHaveBeenCalledWith(p.upcoming[1], { title: "Light and optics", grade: "Class 8", educator_id: "t2", duration_minutes: 75 }));
   });
 
   it("locks class, teacher and start time when editing a live class", () => {
@@ -162,23 +164,63 @@ describe("admin live classes page", () => {
     expect(screen.getByText("Moved class")).toBeInTheDocument();
   });
 
-  it("schedules a class for a school class and a teacher", async () => {
+  it("schedules a class for a class and a teacher; the error names only what's missing", async () => {
     const p = props();
     render(<AdminLiveClassesView {...p} />);
     fireEvent.click(screen.getByRole("button", { name: "+ Schedule class" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).queryByRole("combobox", { name: "Course" })).not.toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Schedule class" }));
-    expect(within(dialog).getByRole("alert")).toHaveTextContent("Choose the class, a teacher");
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Choose the class, add a title and pick a start time.");
     const classes = within(within(dialog).getByRole("combobox", { name: "Class" })).getAllByRole("option").map((o) => o.textContent);
-    expect(classes).toEqual(["Choose a class", ...Array.from({ length: 12 }, (_, i) => `Class ${i + 1}`)]);
-    fireEvent.change(within(dialog).getByRole("combobox", { name: "Class" }), { target: { value: "8" } });
-    expect(within(dialog).getByText(/Only Class 8 students will see this class/)).toBeInTheDocument();
-    fireEvent.change(within(dialog).getByRole("combobox", { name: "Teacher" }), { target: { value: "t1" } });
-    fireEvent.change(within(dialog).getByRole("textbox", { name: "Title" }), { target: { value: "Revision class" } });
+    expect(classes).toEqual(expect.arrayContaining(["Pre-K", "Kindergarten", "Class 1", "Class 12", "College / University", "Competitive Exams", "Other (type it)"]));
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Class" }), { target: { value: "Class 12" } });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Title" }), { target: { value: "F" } }); // 1 character is fine
     fireEvent.change(within(dialog).getByLabelText("Starts at"), { target: { value: "2026-12-07T10:00" } });
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Teacher" }), { target: { value: "" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Schedule class" }));
-    await waitFor(() => expect(p.onSchedule).toHaveBeenCalledWith(expect.objectContaining({ grade: 8, educator_id: "t1", title: "Revision class", duration_minutes: 60 })));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(/^Choose a teacher\.$/); // only the missing thing
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Teacher" }), { target: { value: "t1" } });
+    expect(within(dialog).getByText(/Only Class 12 students will see this class/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Schedule class" }));
+    await waitFor(() => expect(p.onSchedule).toHaveBeenCalledWith(expect.objectContaining({ grade: "Class 12", educator_id: "t1", title: "F", duration_minutes: 60 })));
+  });
+
+  it("an admin can teach the class themselves (Me is picked by default) and type a class and duration", async () => {
+    const p = props();
+    render(<AdminLiveClassesView {...p} />);
+    fireEvent.click(screen.getByRole("button", { name: "+ Schedule class" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("combobox", { name: "Teacher" })).toHaveValue("admin1");
+    expect(within(dialog).getByRole("option", { name: "Me (Ananya)" })).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Class" }), { target: { value: "__other" } });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Type the class" }), { target: { value: "JEE batch" } });
+    expect(within(dialog).getByText(/You teach it/)).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Title" }), { target: { value: "Kinematics" } });
+    fireEvent.change(within(dialog).getByLabelText("Starts at"), { target: { value: "2026-12-07T10:00" } });
+    fireEvent.change(within(dialog).getByRole("spinbutton", { name: "Duration (minutes)" }), { target: { value: "5" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Schedule class" }));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Duration must be 15 to 360 minutes.");
+    fireEvent.change(within(dialog).getByRole("spinbutton", { name: "Duration (minutes)" }), { target: { value: "75" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Schedule class" }));
+    await waitFor(() => expect(p.onSchedule).toHaveBeenCalledWith(expect.objectContaining({ grade: "JEE batch", educator_id: "admin1", duration_minutes: 75 })));
+  });
+
+  it("shows a Start button on the admin's own scheduled class in the overview", () => {
+    const p = props();
+    const mine = row("s20", "My own class", "scheduled", { is_mine: true, educator_id: "admin1", educator_name: "Ananya" });
+    render(<AdminLiveClassesView {...p} upcoming={[...p.upcoming, mine]} />);
+    const table = screen.getByRole("table");
+    expect(within(table).getByText("My own class")).toBeInTheDocument();
+    expect(within(table).getByText("Ananya")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start My own class" }));
+    expect(p.onJoin).toHaveBeenCalledWith(mine);
+    expect(screen.queryByRole("button", { name: "Start Light" })).not.toBeInTheDocument(); // someone else's class
+  });
+
+  it("has Upcoming & live, Live now and Past tabs, no All", () => {
+    render(<AdminLiveClassesView {...props()} />);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Upcoming & live", "Live now", "Past"]);
   });
 
   it("shows the error with a retry", () => {
@@ -202,7 +244,7 @@ describe("live class local demo mode", () => {
     const before = await handle("list", { portal: "admin" });
     expect(before.teachers.length).toBeGreaterThan(0);
     const teacher = before.teachers[0];
-    const { session } = await handle("schedule", { portal: "admin", grade: 10, educator_id: teacher.id, title: "Test class", scheduled_start: new Date(Date.now() + 60000).toISOString(), duration_minutes: 30 });
+    const { session } = await handle("schedule", { portal: "admin", grade: "Class 10", educator_id: teacher.id, title: "Test class", scheduled_start: new Date(Date.now() + 60000).toISOString(), duration_minutes: 30 });
 
     await expect(handle("join", { session_id: session.id, portal: "student", student_grade: "10th Grade" })).rejects.toThrow(/hasn't started/);
     const teacherJoin = await handle("join", { session_id: session.id, portal: "teacher" });
@@ -212,7 +254,7 @@ describe("live class local demo mode", () => {
     await handle("end", { session_id: session.id });
     const student = await handle("list", { portal: "student", student_grade: "10th Grade" });
     expect(student.upcoming.find((s) => s.id === session.id)).toBeUndefined();
-    expect(student.mine.find((s) => s.id === session.id)).toMatchObject({ status: "ended", grade: 10 });
+    expect(student.mine.find((s) => s.id === session.id)).toMatchObject({ status: "ended", grade: "Class 10" });
     const admin = await handle("list", { portal: "admin" });
     expect(admin.past.find((s) => s.id === session.id).attendee_count).toBeGreaterThan(0);
   });
@@ -222,11 +264,11 @@ describe("live class local demo mode", () => {
     const live = upcoming.find((s) => s.status === "live");
     const scheduled = upcoming.find((s) => s.status === "scheduled");
     const start = new Date(Date.now() + 3 * 3600000).toISOString();
-    const { session } = await handle("update", { session_id: scheduled.id, title: "Renamed", scheduled_start: start, duration_minutes: 90, grade: 12, educator_id: "demo-t2" });
-    expect(session).toMatchObject({ title: "Renamed", scheduled_start: start, grade: 12, educator_id: "demo-t2" });
+    const { session } = await handle("update", { session_id: scheduled.id, title: "Renamed", scheduled_start: start, duration_minutes: 90, grade: "Class 12", educator_id: "demo-t2" });
+    expect(session).toMatchObject({ title: "Renamed", scheduled_start: start, grade: "Class 12", educator_id: "demo-t2" });
     expect(new Date(session.scheduled_end) - new Date(start)).toBe(90 * 60000);
     await expect(handle("update", { session_id: live.id, scheduled_start: start })).rejects.toThrow(/already live/);
-    await expect(handle("update", { session_id: live.id, grade: 9 })).rejects.toThrow(/already live/);
+    await expect(handle("update", { session_id: live.id, grade: "Class 9" })).rejects.toThrow(/already live/);
     expect((await handle("update", { session_id: live.id, duration_minutes: 120 })).session.title).toBe(live.title);
     await expect(handle("update", { session_id: "demo-s5", title: "Nope" })).rejects.toThrow(/finished/);
   });
@@ -258,16 +300,16 @@ describe("live class local demo mode", () => {
 });
 
 describe("edit helpers", () => {
-  const session = { status: "scheduled", grade: 10, educator_id: "t1", title: "Light", description: null, scheduled_start: "2026-12-06T11:00:00Z", scheduled_end: "2026-12-06T12:00:00Z" };
-  const form = (extra = {}) => ({ grade: "10", educator_id: "t1", title: "Light", description: "", scheduled_start: toLocalInput(session.scheduled_start), duration_minutes: 60, ...extra });
+  const session = { status: "scheduled", grade: "Class 10", educator_id: "t1", title: "Light", description: null, scheduled_start: "2026-12-06T11:00:00Z", scheduled_end: "2026-12-06T12:00:00Z" };
+  const form = (extra = {}) => ({ grade: "Class 10", educator_id: "t1", title: "Light", description: "", scheduled_start: toLocalInput(session.scheduled_start), duration_minutes: 60, ...extra });
 
   it("sends nothing when nothing changed", () => {
     expect(classChanges(session, form())).toEqual({});
   });
   it("sends only the changed fields, and never start, class or teacher for a live class", () => {
-    expect(classChanges(session, form({ title: " New ", grade: "8" }))).toEqual({ title: "New", grade: 8 });
+    expect(classChanges(session, form({ title: " New ", grade: "Class 8" }))).toEqual({ title: "New", grade: "Class 8" });
     expect(classChanges(session, form({ educator_id: "t2" }))).toEqual({ educator_id: "t2" });
-    expect(classChanges({ ...session, status: "live" }, form({ grade: "8", educator_id: "t2", scheduled_start: "2026-12-08T10:00", duration_minutes: 90 }))).toEqual({ duration_minutes: 90 });
+    expect(classChanges({ ...session, status: "live" }, form({ grade: "Class 8", educator_id: "t2", scheduled_start: "2026-12-08T10:00", duration_minutes: 90 }))).toEqual({ duration_minutes: 90 });
   });
 });
 
@@ -294,9 +336,9 @@ describe("teacher live classes: edit, cancel, delete", () => {
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).queryByRole("button", { name: "Close" })).not.toBeInTheDocument(); // Cancel only, no ✕
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Title" }), { target: { value: "Light: lenses" } });
-    fireEvent.change(within(dialog).getByRole("combobox", { name: "Class" }), { target: { value: "9" } });
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Class" }), { target: { value: "Class 9" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
-    await waitFor(() => expect(p.onUpdate).toHaveBeenCalledWith(p.upcoming[1], { title: "Light: lenses", grade: 9 }));
+    await waitFor(() => expect(p.onUpdate).toHaveBeenCalledWith(p.upcoming[1], { title: "Light: lenses", grade: "Class 9" }));
   });
 
   it("schedules a class for a school class", async () => {
@@ -305,13 +347,13 @@ describe("teacher live classes: edit, cancel, delete", () => {
     render(<TeacherLiveClassesView {...p} />);
     expect(screen.queryByRole("combobox", { name: /Course/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Schedule class" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Choose the class");
-    fireEvent.change(screen.getByRole("combobox", { name: /Class/ }), { target: { value: "12" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose the class, add a title and pick a start time.");
+    fireEvent.change(screen.getByRole("combobox", { name: /Class/ }), { target: { value: "Class 12" } });
     expect(screen.getByText("Only Class 12 students will see this class and can join it.")).toBeInTheDocument();
     fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Optics" } });
     fireEvent.change(screen.getByLabelText("Starts at"), { target: { value: "2026-12-07T10:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Schedule class" }));
-    await waitFor(() => expect(p.onSchedule).toHaveBeenCalledWith(expect.objectContaining({ grade: 12, title: "Optics" })));
+    await waitFor(() => expect(p.onSchedule).toHaveBeenCalledWith(expect.objectContaining({ grade: "Class 12", title: "Optics" })));
   });
 
   it("deletes a cancelled class after confirming", async () => {

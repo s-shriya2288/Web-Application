@@ -38,6 +38,7 @@ const DemoMeeting = import.meta.env.DEV ? lazy(() => import("./LiveClassDemo").t
 import { defaultRoomCode, displayNameFor, parseRoomCode } from "../../services/hms/roomCode";
 import { PeerTile, ScreenShareTile } from "./PeerTile";
 import { HmsChat, PeopleList } from "./RoomSidePanel";
+import { classLabel } from "../../services/liveClassTime";
 import MeetingLayout from "./MeetingLayout";
 import { CameraIcon, CameraOffIcon, CoffeeIcon, FullscreenIcon, HandIcon, MicIcon, MicOffIcon, PollIcon, ScreenShareIcon, SettingsIcon, SmileIcon } from "./meetingIcons";
 import { DeviceSettings, PollsPanel, ReactionPicker, ReactionsOverlay } from "./ClassExtras";
@@ -231,7 +232,7 @@ function Room({ portal, sessionId, session, onLeft }) {
     <>
       <MeetingLayout
         title={session?.title || "Live class"}
-        subtitle={session?.grade ? `Class ${session.grade}` : session?.course_title}
+        subtitle={session?.grade ? classLabel(session) : session?.course_title}
         startedAt={session?.actual_start || joinedAt}
         watching={students}
         youLabel={`You: ${localPeer?.name || "—"} · ${portal === "admin" ? "admin" : isHost ? "teacher" : "student"}`}

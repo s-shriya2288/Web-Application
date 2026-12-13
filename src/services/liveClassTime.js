@@ -19,8 +19,12 @@ export function whenLabel(session, now = new Date()) {
 
 const DAY = 24 * 60 * 60 * 1000;
 
-// "Class 8" for a class's grade; "No class set" for older classes without one.
-export const classLabel = (s) => (s?.grade ? `Class ${s.grade}` : "No class set");
+// "Class 8" / "Pre-K" / a typed label; "No class set" for older classes without one.
+export const classLabel = (s) => {
+  const g = s?.grade;
+  if (g === null || g === undefined || g === "") return "No class set";
+  return /^\d{1,2}$/.test(String(g)) ? `Class ${g}` : String(g);
+};
 
 // Live classes first, then the soonest ones in the next 7 days; at most `limit`.
 export function pickReminders(upcoming = [], now = new Date(), limit = 3) {
@@ -33,7 +37,26 @@ export function pickReminders(upcoming = [], now = new Date(), limit = 3) {
 
 
 // Form helpers shared by the teacher and admin schedule / edit forms.
-export const DURATIONS = [30, 45, 60, 90, 120, 180];
+export const DURATIONS = [30, 45, 60, 90, 120, 180]; // suggestions; any 15-360 minutes can be typed
+export const MIN_DURATION = 15;
+export const MAX_DURATION = 360;
+
+// What's missing in a schedule / edit form, as one sentence naming only those
+// things ("Choose a teacher."), or "" when the form can be sent.
+export function formProblem(form, { needTeacher = false } = {}) {
+  const missing = [];
+  if (!String(form.grade || "").trim()) missing.push("choose the class");
+  if (needTeacher && !form.educator_id) missing.push("choose a teacher");
+  if (!String(form.title || "").trim()) missing.push("add a title");
+  if (!form.scheduled_start) missing.push("pick a start time");
+  if (missing.length) {
+    const text = missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(", ")} and ${missing.at(-1)}`;
+    return `${text[0].toUpperCase()}${text.slice(1)}.`;
+  }
+  const minutes = Number(form.duration_minutes);
+  if (!Number.isInteger(minutes) || minutes < MIN_DURATION || minutes > MAX_DURATION) return `Duration must be ${MIN_DURATION} to ${MAX_DURATION} minutes.`;
+  return "";
+}
 export const durationMinutes = (s) => Math.max(0, Math.round((new Date(s?.scheduled_end) - new Date(s?.scheduled_start)) / 60000)) || 60;
 // ISO time -> value for <input type="datetime-local"> (local time, no seconds).
 export function toLocalInput(value) {
@@ -51,7 +74,8 @@ export function classChanges(session, form) {
   const description = (form.description || "").trim();
   if (description !== (session.description || "")) out.description = description;
   if (session.status !== "live") {
-    if (form.grade && Number(form.grade) !== Number(session.grade)) out.grade = Number(form.grade);
+    const grade = String(form.grade || "").trim();
+    if (grade && grade !== String(session.grade ?? "")) out.grade = grade;
     if (form.educator_id && form.educator_id !== session.educator_id) out.educator_id = form.educator_id;
     if (form.scheduled_start && form.scheduled_start !== toLocalInput(session.scheduled_start)) out.scheduled_start = new Date(form.scheduled_start).toISOString();
   }

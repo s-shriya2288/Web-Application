@@ -1,13 +1,14 @@
 -- =====================================================================
 -- 20261213090000_admin_live_class_grades.sql
 --
--- Live classes are scheduled for a school class (grade 1-12) instead of a
+-- Live classes are scheduled for a class ("Class 10", "Pre-K", "College /
+-- University" or a typed label) instead of a
 -- course. Only students whose student_profiles.grade is that class can see
 -- and join it (checked in the live-class edge function).
 --
 -- live_sessions (lead table) has no grade column, so the grade lives in a new
 -- table of ours, one row per class:
---   live_class_grades  session_id (PK, -> live_sessions ON DELETE CASCADE), grade 1-12
+--   live_class_grades  session_id (PK, -> live_sessions ON DELETE CASCADE), grade (text label)
 -- RLS on, no policies, no grants to anon / authenticated: only the live-class
 -- edge function (service role) reads and writes it.
 --
@@ -30,7 +31,7 @@ end $pre$;
 
 create table public.live_class_grades (
   session_id  uuid primary key references public.live_sessions(id) on delete cascade,
-  grade       smallint not null check (grade between 1 and 12),
+  grade       text not null check (char_length(btrim(grade)) between 1 and 60),
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
@@ -41,4 +42,4 @@ alter table public.live_class_grades enable row level security;
 revoke all on public.live_class_grades from anon, authenticated;
 
 comment on table public.live_class_grades is
-  'Which school class (1-12) each live class is for. Written only by the live-class edge function.';
+  'Which class each live class is for (a label such as Class 10 or Pre-K). Written only by the live-class edge function.';
