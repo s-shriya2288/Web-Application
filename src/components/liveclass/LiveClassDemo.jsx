@@ -16,6 +16,7 @@ import { LiveClassRemindersView } from "./LiveClassReminders";
 import MeetingLayout from "./MeetingLayout";
 import { CameraIcon, CameraOffIcon, FullscreenIcon, MicIcon, MicOffIcon, ScreenShareIcon } from "./meetingIcons";
 import { ChatView, PeopleList } from "./RoomSidePanel";
+import { classLabel } from "../../services/liveClassTime";
 
 const STUDENT = { name: "Asha Rao", email: "asha@example.com" };
 const TEACHER = "Ms. Priya Sharma";
@@ -308,7 +309,7 @@ function TeacherPortal({ demoBar }) {
   const linkClass = ({ isActive }) => `flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-semibold ${isActive ? "bg-(--lp-ink) text-white" : "text-(--lp-muted) hover:bg-(--lp-blue-tint) hover:text-(--lp-ink)"}`;
   const schedule = async (input) => {
     const start = new Date(input.scheduled_start);
-    setClasses((c) => ({ ...c, upcoming: [...c.upcoming, { id: `new-${Date.now()}`, title: input.title, grade: input.grade, course_title: `Class ${input.grade}`, scheduled_start: start.toISOString(), scheduled_end: new Date(start.getTime() + input.duration_minutes * 60000).toISOString(), status: "scheduled" }] }));
+    setClasses((c) => ({ ...c, upcoming: [...c.upcoming, { id: `new-${Date.now()}`, title: input.title, grade: input.grade, course_title: classLabel(input), scheduled_start: start.toISOString(), scheduled_end: new Date(start.getTime() + input.duration_minutes * 60000).toISOString(), status: "scheduled" }] }));
   };
   const start = (s) => {
     setClasses((c) => ({ ...c, upcoming: c.upcoming.map((u) => (u.id === s.id ? { ...u, status: "live", actual_start: u.actual_start || new Date().toISOString() } : u)) }));

@@ -1,6 +1,7 @@
 // 100ms helpers for the live-class and hms-webhook functions.
 // (Recording storage is out of scope for now: nothing here saves recordings.)
-// No imports (WebCrypto only), so tests/live-class-api.test.js can run them in Node.
+// WebCrypto only; the one import is plain JS, so tests/live-class-api.test.js can run these in Node.
+import { cleanClass } from "./classGrades.js";
 
 const enc = new TextEncoder();
 
@@ -66,11 +67,11 @@ export function interpretWebhook(event: { type?: string; data?: Record<string, u
 // Validates the teacher's "schedule a class" input.
 export function validateSchedule(body: Record<string, unknown> | null) {
   const title = String(body?.title ?? "").trim();
-  const grade = Number(body?.grade);
+  const grade = cleanClass(body?.grade);
   const start = new Date(String(body?.scheduled_start ?? ""));
   const minutes = Number(body?.duration_minutes ?? 60);
-  if (!Number.isInteger(grade) || grade < 1 || grade > 12) throw new Error("Choose which class this is for.");
-  if (title.length < 3 || title.length > 150) throw new Error("Title must be 3 to 150 characters.");
+  if (!grade) throw new Error("Choose which class this is for.");
+  if (!title || title.length > 150) throw new Error("Add a title (up to 150 characters).");
   if (Number.isNaN(start.getTime())) throw new Error("Choose a start time.");
   if (!Number.isInteger(minutes) || minutes < 15 || minutes > 360) throw new Error("Duration must be 15 to 360 minutes.");
   const description = String(body?.description ?? "").trim().slice(0, 2000) || null;

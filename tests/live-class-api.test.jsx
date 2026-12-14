@@ -46,17 +46,22 @@ describe("100ms webhooks", () => {
 });
 
 describe("scheduling input", () => {
-  const ok = { grade: 8, title: "Algebra", scheduled_start: "2026-12-10T10:00:00Z", duration_minutes: 90 };
+  const ok = { grade: "Class 8", title: "Algebra", scheduled_start: "2026-12-10T10:00:00Z", duration_minutes: 90 };
   it("accepts a valid class and computes the end", () => {
     const v = validateSchedule(ok);
     expect(v.end.toISOString()).toBe("2026-12-10T11:30:00.000Z");
-    expect(v.grade).toBe(8);
+    expect(v.grade).toBe("Class 8");
+    expect(validateSchedule({ ...ok, grade: "8th Grade" }).grade).toBe("Class 8");
+    expect(validateSchedule({ ...ok, grade: "JEE batch" }).grade).toBe("JEE batch"); // a typed class
+    expect(validateSchedule({ ...ok, title: "A" }).title).toBe("A"); // no minimum length
+    expect(validateSchedule({ ...ok, duration_minutes: 75 }).end.toISOString()).toBe("2026-12-10T11:15:00.000Z"); // any typed duration
   });
-  it("rejects bad input", () => {
+  it("rejects bad input, and never asks for a course", () => {
     expect(() => validateSchedule({ ...ok, grade: undefined })).toThrow("Choose which class this is for.");
-    expect(() => validateSchedule({ ...ok, grade: 13 })).toThrow("Choose which class this is for.");
-    expect(() => validateSchedule({ ...ok, title: "a" })).toThrow(/Title/);
+    expect(() => validateSchedule({ ...ok, grade: "   " })).toThrow("Choose which class this is for.");
+    expect(() => validateSchedule({ ...ok, title: "  " })).toThrow(/Add a title/);
     expect(() => validateSchedule({ ...ok, duration_minutes: 5 })).toThrow(/Duration/);
+    expect(() => validateSchedule(ok)).not.toThrow();
   });
 });
 

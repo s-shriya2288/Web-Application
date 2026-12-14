@@ -81,7 +81,7 @@ describe("local demo store: classes are for one school class", () => {
     expect(ids("10th Grade")).not.toContain("demo-s8"); // Class 8
     expect(ids("8th Grade")).toEqual(["demo-s8"]);
     expect(ids("12th Grade")).toEqual(["demo-s4"]);
-    expect(run(db, "list", { portal: "student", student_grade: "10th Grade" }).my_grade).toBe(10);
+    expect(run(db, "list", { portal: "student", student_grade: "10th Grade" }).my_grade).toBe("Class 10");
   });
 
   it("a student with no class on their profile sees nothing and is told why", () => {
@@ -103,17 +103,40 @@ describe("local demo store: classes are for one school class", () => {
   });
 
   it("schedules for a class and a teacher; admins get the teacher list", () => {
-    const { session } = run(db, "schedule", { portal: "admin", grade: 8, educator_id: "demo-t2", title: "Ratios", scheduled_start: new Date(Date.now() + 3600000).toISOString(), duration_minutes: 45 });
-    expect(session).toMatchObject({ grade: 8, educator_id: "demo-t2" });
+    const { session } = run(db, "schedule", { portal: "admin", grade: "Class 8", educator_id: "demo-t2", title: "Ratios", scheduled_start: new Date(Date.now() + 3600000).toISOString(), duration_minutes: 45 });
+    expect(session).toMatchObject({ grade: "Class 8", educator_id: "demo-t2" });
     expect(ids("8th Grade")).toContain(session.id);
-    expect(() => run(db, "schedule", { portal: "admin", grade: 0, educator_id: "demo-t2", title: "Ratios", scheduled_start: new Date().toISOString() })).toThrow("Choose which class this is for.");
-    expect(() => run(db, "schedule", { portal: "admin", grade: 8, title: "Ratios", scheduled_start: new Date().toISOString() })).toThrow("Choose a teacher.");
-    expect(run(db, "list", { portal: "admin" }).teachers.map((t) => t.id)).toEqual(["demo-t1", "demo-t2"]);
+    expect(() => run(db, "schedule", { portal: "admin", grade: "", educator_id: "demo-t2", title: "Ratios", scheduled_start: new Date().toISOString() })).toThrow("Choose which class this is for.");
+    expect(() => run(db, "schedule", { portal: "admin", grade: "Class 8", educator_id: "nobody", title: "Ratios", scheduled_start: new Date().toISOString() })).toThrow("Choose a teacher.");
+    const admin = run(db, "list", { portal: "admin" });
+    expect(admin.teachers.map((t) => t.id)).toEqual(["demo-t1", "demo-t2"]);
+    expect(admin.me).toMatchObject({ id: "demo-admin" });
+  });
+
+  it("an admin can teach a class themselves: it shows in the overview as theirs and they start it", () => {
+    const start = new Date(Date.now() + 3600000).toISOString();
+    const { session } = run(db, "schedule", { portal: "admin", grade: "Class 9", title: "Admin's own class", scheduled_start: start, duration_minutes: 30 });
+    expect(session.educator_id).toBe("demo-admin");
+    const row = run(db, "list", { portal: "admin" }).upcoming.find((s) => s.id === session.id);
+    expect(row).toMatchObject({ is_mine: true, educator_name: "You (admin)", grade: "Class 9" });
+    expect(run(db, "list", { portal: "admin" }).upcoming.find((s) => s.id === "demo-s2").is_mine).toBe(false);
+    expect(run(db, "join", { session_id: session.id, portal: "admin" })).toMatchObject({ role: "teacher" }); // starts it
+    expect(db.sessions.find((s) => s.id === session.id).status).toBe("live");
+    expect(run(db, "join", { session_id: session.id, portal: "student", student_grade: "9th Grade" })).toMatchObject({ role: "student" });
+  });
+
+  it("classes can be any level or a typed label, matched to the student's class", () => {
+    const start = new Date(Date.now() + 3600000).toISOString();
+    const { session: kg } = run(db, "schedule", { portal: "teacher", grade: "Kindergarten", title: "Colours", scheduled_start: start, duration_minutes: 20 });
+    const { session: jee } = run(db, "schedule", { portal: "teacher", grade: "JEE batch", title: "Kinematics", scheduled_start: start, duration_minutes: 75 });
+    expect(ids("KG")).toContain(kg.id);
+    expect(ids("jee  Batch")).toContain(jee.id);
+    expect(ids("10th Grade")).not.toContain(kg.id);
   });
 });
 
 const liveClass = (extra) => ({
-  id: "s1", title: "Electrostatics", status: "live", grade: 12,
+  id: "s1", title: "Electrostatics", status: "live", grade: "Class 12",
   scheduled_start: "2026-12-10T10:00:00Z", scheduled_end: "2026-12-10T11:00:00Z", ...extra,
 });
 
@@ -145,7 +168,7 @@ describe("student pages", () => {
     render(<StudentLiveClassesView upcoming={[]} myGrade={null} onJoin={vi.fn()} />);
     expect(screen.getByText("Add your class to see live classes")).toBeInTheDocument();
     cleanup();
-    render(<StudentLiveClassesView upcoming={[]} myGrade={8} onJoin={vi.fn()} />);
+    render(<StudentLiveClassesView upcoming={[]} myGrade="Class 8" onJoin={vi.fn()} />);
     expect(screen.getByText(/schedules a class for Class 8/)).toBeInTheDocument();
   });
 
