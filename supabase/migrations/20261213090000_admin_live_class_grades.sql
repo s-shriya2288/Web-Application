@@ -8,7 +8,11 @@
 --
 -- live_sessions (lead table) has no grade column, so the grade lives in a new
 -- table of ours, one row per class:
---   live_class_grades  session_id (PK, -> live_sessions ON DELETE CASCADE), grade (text label)
+--   live_class_grades  session_id (PK, -> live_sessions ON DELETE CASCADE), grade (text label),
+--                      approval ('pending' | 'approved' | 'rejected'), reviewed_at
+-- A class a teacher schedules starts 'pending': students don't see it and the
+-- teacher can't start it until an admin approves it. Classes an admin
+-- schedules are 'approved'. Rejecting also cancels the class (live_sessions.status).
 -- RLS on, no policies, no grants to anon / authenticated: only the live-class
 -- edge function (service role) reads and writes it.
 --
@@ -32,14 +36,17 @@ end $pre$;
 create table public.live_class_grades (
   session_id  uuid primary key references public.live_sessions(id) on delete cascade,
   grade       text not null check (char_length(btrim(grade)) between 1 and 60),
+  approval    text not null default 'approved' check (approval in ('pending', 'approved', 'rejected')),
+  reviewed_at timestamptz,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
 
 create index live_class_grades_grade_idx on public.live_class_grades (grade);
+create index live_class_grades_pending_idx on public.live_class_grades (approval) where approval = 'pending';
 
 alter table public.live_class_grades enable row level security;
 revoke all on public.live_class_grades from anon, authenticated;
 
 comment on table public.live_class_grades is
-  'Which class each live class is for (a label such as Class 10 or Pre-K). Written only by the live-class edge function.';
+  'Which class each live class is for (a label such as Class 10 or Pre-K) and whether an admin approved it. Written only by the live-class edge function.';

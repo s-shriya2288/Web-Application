@@ -14,8 +14,13 @@
 //             `me` (the admin, who can also teach a class themselves).
 //   schedule  { grade, title, description?, scheduled_start, duration_minutes, educator_id? }
 //             a teacher (role educator / head_teacher) schedules for themselves;
-//             an admin picks a teacher (educator_id) or teaches it themselves
-//             (no educator_id, or their own id), then starts it like a teacher.
+//             the class waits for an admin's approval (approval 'pending'):
+//             students don't see it and the teacher can't start it yet.
+//             An admin picks a teacher (educator_id) or teaches it themselves
+//             (no educator_id, or their own id); their classes are approved
+//             straight away.
+//   review    { session_id, decision: 'approve' | 'reject' }   admin only, a
+//             scheduled class. Reject also cancels it (it moves to Past).
 //   update    { session_id, title?, description?, scheduled_start?, duration_minutes?, grade?, educator_id? }
 //             educator or admin. A scheduled class: everything (teacher: admin
 //             only). A live class: title, description and duration only.
@@ -61,9 +66,10 @@ function env(name: string, fallback?: string) {
 }
 
 // What the browser may see about a session (never the 100ms room id).
-function publicSession(s: Record<string, unknown>, grades: Map<string, string>) {
+// approval: 'pending' | 'approved' | 'rejected' (classes with no row: approved).
+function publicSession(s: Record<string, unknown>, grades: Map<string, string>, approvals: Map<string, string>) {
   const { meeting_id: _room, course_id: _course, ...rest } = s;
-  return { ...rest, grade: grades.get(String(s.id)) ?? null };
+  return { ...rest, grade: grades.get(String(s.id)) ?? null, approval: approvals.get(String(s.id)) ?? "approved" };
 }
 
 function validGrade(value: unknown) {
@@ -88,18 +94,24 @@ Deno.serve(async (req) => {
       return adminCheck;
     }
 
+    // session id -> approval, filled by gradesOf (read with approvalOf).
+    const approvals = new Map<string, string>();
+    const approvalOf = (id: unknown) => approvals.get(String(id)) ?? "approved";
+
     // session id -> class label ("Class 10"), for the given sessions.
     async function gradesOf(ids: string[]) {
       const unique = [...new Set(ids.filter(Boolean))];
       if (!unique.length) return new Map<string, string>();
-      const { data, error } = await admin.from("live_class_grades").select("session_id, grade").in("session_id", unique);
+      const { data, error } = await admin.from("live_class_grades").select("session_id, grade, approval").in("session_id", unique);
       if (error) throw new Error(error.message);
+      for (const g of data ?? []) approvals.set(g.session_id as string, String(g.approval ?? "approved"));
       return new Map((data ?? []).map((g) => [g.session_id as string, String(g.grade)]));
     }
 
-    async function setGrade(sessionId: string, grade: string) {
-      const { error } = await admin.from("live_class_grades")
-        .upsert({ session_id: sessionId, grade, updated_at: new Date().toISOString() }, { onConflict: "session_id" });
+    async function setGrade(sessionId: string, grade: string, approval?: string) {
+      const row: Record<string, unknown> = { session_id: sessionId, grade, updated_at: new Date().toISOString() };
+      if (approval) { row.approval = approval; approvals.set(sessionId, approval); }
+      const { error } = await admin.from("live_class_grades").upsert(row, { onConflict: "session_id" });
       if (error) throw new Error(error.message);
     }
 
@@ -153,7 +165,7 @@ Deno.serve(async (req) => {
           attended.set(a.session_id as string, set);
         }
         const rows = list.map((s) => ({
-          ...publicSession(s, grades),
+          ...publicSession(s, grades, approvals),
           educator_name: teacherNames.get(s.educator_id as string) ?? null,
           attendee_count: attended.get(s.id as string)?.size ?? 0,
           is_mine: s.educator_id === user.id, // the admin teaches it, so they start it
@@ -169,7 +181,7 @@ Deno.serve(async (req) => {
         const { data: sessions, error } = await admin.from("live_sessions").select(SESSION_COLUMNS).eq("educator_id", user.id).order("scheduled_start", { ascending: false }).limit(200);
         if (error) throw new Error(error.message);
         const grades = await gradesOf((sessions ?? []).map((s) => s.id as string));
-        const list = (sessions ?? []).map((s) => publicSession(s, grades));
+        const list = (sessions ?? []).map((s) => publicSession(s, grades, approvals));
         return json({
           upcoming: list.filter((s) => ["scheduled", "live"].includes(String(s.status))).reverse(),
           past: list.filter((s) => !["scheduled", "live"].includes(String(s.status))),
@@ -192,15 +204,16 @@ Deno.serve(async (req) => {
       for (const a of attended ?? []) if (a.joined_at && !firstJoin.has(a.session_id as string)) firstJoin.set(a.session_id as string, a.joined_at as string);
       return json({
         my_grade: mine,
-        upcoming: (open ?? []).filter((s) => classKey(grades.get(s.id as string)) === classKey(mine)).map((s) => ({ ...publicSession(s, grades), eligible: true })),
-        mine: (past ?? []).filter((s) => s.status !== "live").map((s) => ({ ...publicSession(s, grades), attended_at: firstJoin.get(s.id as string) ?? null })),
+        upcoming: (open ?? []).filter((s) => classKey(grades.get(s.id as string)) === classKey(mine) && approvalOf(s.id) === "approved").map((s) => ({ ...publicSession(s, grades, approvals), eligible: true })),
+        mine: (past ?? []).filter((s) => s.status !== "live").map((s) => ({ ...publicSession(s, grades, approvals), attended_at: firstJoin.get(s.id as string) ?? null })),
       });
     }
 
     if (action === "schedule") {
       const input = validateSchedule(body);
       let educatorId = user.id;
-      if (await isAdmin()) {
+      const byAdmin = await isAdmin();
+      if (byAdmin) {
         // An admin picks a teacher, or teaches the class themselves (no teacher / their own id).
         const chosen = String(body.educator_id ?? "");
         if (chosen && chosen !== user.id) {
@@ -216,11 +229,12 @@ Deno.serve(async (req) => {
         session_type: "group_class", max_participants: 500, video_provider: "custom", is_recorded: false, chat_enabled: true,
       }).select(SESSION_COLUMNS).single();
       if (error) throw new Error(error.message);
-      try { await setGrade(data.id as string, input.grade); } catch (err) {
+      // A teacher's class waits for an admin; an admin's class is approved.
+      try { await setGrade(data.id as string, input.grade, byAdmin ? "approved" : "pending"); } catch (err) {
         await admin.from("live_sessions").delete().eq("id", data.id); // don't leave a class with no class set
         throw err;
       }
-      return json({ session: publicSession(data, new Map([[data.id as string, input.grade]])) });
+      return json({ session: publicSession(data, new Map([[data.id as string, input.grade]]), approvals) });
     }
 
     if (action === "join") {
@@ -234,8 +248,13 @@ Deno.serve(async (req) => {
           const [grades, grade] = await Promise.all([gradesOf([session.id as string]), myGrade()]);
           const check = liveClassEligibility(grade, grades.get(session.id as string));
           if (!check.eligible) return json({ error: check.message, code: "not_eligible", reason: check.reason }, 403);
+          if (approvalOf(session.id) !== "approved") return json({ error: "This class isn't open yet.", code: "not_eligible", reason: "not_approved" }, 403);
         }
         if (session.status !== "live" || !session.meeting_id) throw new Error(asAdmin ? "The class hasn't started yet. You can join once the teacher goes live." : "The class hasn't started yet. Join when your teacher goes live.");
+      }
+      if (isTeacher && session.status !== "live") {
+        await gradesOf([session.id as string]);
+        if (approvalOf(session.id) !== "approved") throw new Error("This class is waiting for an admin to approve it. You can start it once it's approved.");
       }
       const keys = { accessKey: env("HMS_ACCESS_KEY"), secret: env("HMS_APP_SECRET") };
 
@@ -266,7 +285,7 @@ Deno.serve(async (req) => {
 
       const role = isTeacher || asAdmin ? env("HMS_TEACHER_ROLE", "teacher") : env("HMS_STUDENT_ROLE", "student");
       const token = await hmsAppToken(keys, { roomId: roomId!, userId: user.id, role });
-      return json({ token, role: isTeacher ? "teacher" : asAdmin ? "admin" : "student", session: publicSession({ ...session, status: "live" }, await gradesOf([session.id as string])) });
+      return json({ token, role: isTeacher ? "teacher" : asAdmin ? "admin" : "student", session: publicSession({ ...session, status: "live" }, await gradesOf([session.id as string]), approvals) });
     }
 
     if (action === "leave") {
@@ -318,7 +337,27 @@ Deno.serve(async (req) => {
       if (error) throw new Error(error.message);
       if (!data) throw new Error("This class has finished, so it can't be edited.");
       if (grade !== null) await setGrade(data.id as string, grade);
-      return json({ session: publicSession(data, await gradesOf([data.id as string])) });
+      return json({ session: publicSession(data, await gradesOf([data.id as string]), approvals) });
+    }
+
+    if (action === "review") {
+      if (!(await isAdmin())) throw new Error("forbidden: only an admin can approve classes");
+      const session = await loadSession();
+      const decision = String(body.decision ?? "");
+      if (decision !== "approve" && decision !== "reject") throw new Error("decision must be approve or reject");
+      if (session.status !== "scheduled") throw new Error("Only a class that hasn't started can be approved or rejected.");
+      const approval = decision === "approve" ? "approved" : "rejected";
+      const { data: row, error } = await admin.from("live_class_grades")
+        .update({ approval, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+        .eq("session_id", session.id).select("session_id").maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!row) throw new Error("Pick which class this is for (Edit) before approving it.");
+      if (approval === "rejected") {
+        const { error: cancelError } = await admin.from("live_sessions").update({ status: "cancelled", updated_at: new Date().toISOString() })
+          .eq("id", session.id).eq("status", "scheduled");
+        if (cancelError) throw new Error(cancelError.message);
+      }
+      return json({ ok: true, approval });
     }
 
     if (action === "delete") {

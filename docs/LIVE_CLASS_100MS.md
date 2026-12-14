@@ -222,3 +222,19 @@ Function actions added: `update`, `delete`; `join` accepts admins. Not deployed.
 - Chat isn't stored (100ms keeps it only during the class). `session_chat_messages` is unused.
 - The 100ms webhook payload fields (`room_id`, `user_id`, `left_at`) follow the 100ms docs. Check
   them against the first real webhook.
+
+## Admin approval for teacher classes (2026-12-14)
+
+- A class a **teacher** schedules starts as `approval = 'pending'`
+  (`live_class_grades.approval`). Students don't see it, and the teacher can't
+  start it ("This class is waiting for an admin to approve it…").
+- Classes an **admin** schedules (for a teacher or for themselves) are approved
+  straight away. Older classes with no row count as approved.
+- Admin page: a yellow "Needs approval" bar, a "Needs approval" status, and
+  **Approve** / **Reject** buttons on the row. Approve makes it visible to that
+  class's students. Reject asks to confirm, sets `approval = 'rejected'` and
+  cancels the class; Past shows it as "Not approved".
+- Function action: `review { session_id, decision: "approve" | "reject" }`,
+  admins only, scheduled classes only.
+- Editing an approved class does not send it back for approval.
+

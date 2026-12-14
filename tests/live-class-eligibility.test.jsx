@@ -125,10 +125,40 @@ describe("local demo store: classes are for one school class", () => {
     expect(run(db, "join", { session_id: session.id, portal: "student", student_grade: "9th Grade" })).toMatchObject({ role: "student" });
   });
 
+  it("a teacher's class waits for an admin: hidden from students and can't start until approved", () => {
+    const start = new Date(Date.now() + 3600000).toISOString();
+    const { session } = run(db, "schedule", { portal: "teacher", grade: "Class 10", title: "Hi", scheduled_start: start, duration_minutes: 45 });
+    expect(session.approval).toBe("pending");
+    expect(ids("10th Grade")).not.toContain(session.id);
+    expect(run(db, "list", { portal: "admin" }).upcoming.find((s) => s.id === session.id)).toMatchObject({ approval: "pending", educator_name: "Ms. Priya Sharma" });
+    expect(() => run(db, "join", { session_id: session.id, portal: "teacher" })).toThrow(/waiting for an admin/);
+    expect(() => run(db, "review", { portal: "teacher", session_id: session.id, decision: "approve" })).toThrow(/only an admin/);
+
+    run(db, "review", { portal: "admin", session_id: session.id, decision: "approve" });
+    expect(ids("10th Grade")).toContain(session.id);
+    expect(run(db, "join", { session_id: session.id, portal: "teacher" })).toMatchObject({ role: "teacher" });
+    expect(run(db, "join", { session_id: session.id, portal: "student", student_grade: "10th Grade" })).toMatchObject({ role: "student" });
+  });
+
+  it("rejecting a teacher's class cancels it; an admin's own class needs no approval", () => {
+    const start = new Date(Date.now() + 3600000).toISOString();
+    const { session } = run(db, "schedule", { portal: "teacher", grade: "Class 10", title: "Draft", scheduled_start: start, duration_minutes: 30 });
+    run(db, "review", { portal: "admin", session_id: session.id, decision: "reject" });
+    const past = run(db, "list", { portal: "teacher" }).past.find((s) => s.id === session.id);
+    expect(past).toMatchObject({ status: "cancelled", approval: "rejected" });
+    expect(ids("10th Grade")).not.toContain(session.id);
+    expect(() => run(db, "review", { portal: "admin", session_id: session.id, decision: "approve" })).toThrow(/hasn't started/);
+
+    const { session: own } = run(db, "schedule", { portal: "admin", grade: "Class 10", title: "Mine", scheduled_start: start, duration_minutes: 30 });
+    expect(own.approval).toBe("approved");
+    expect(ids("10th Grade")).toContain(own.id);
+  });
+
   it("classes can be any level or a typed label, matched to the student's class", () => {
     const start = new Date(Date.now() + 3600000).toISOString();
     const { session: kg } = run(db, "schedule", { portal: "teacher", grade: "Kindergarten", title: "Colours", scheduled_start: start, duration_minutes: 20 });
     const { session: jee } = run(db, "schedule", { portal: "teacher", grade: "JEE batch", title: "Kinematics", scheduled_start: start, duration_minutes: 75 });
+    for (const s of [kg, jee]) run(db, "review", { portal: "admin", session_id: s.id, decision: "approve" });
     expect(ids("KG")).toContain(kg.id);
     expect(ids("jee  Batch")).toContain(jee.id);
     expect(ids("10th Grade")).not.toContain(kg.id);

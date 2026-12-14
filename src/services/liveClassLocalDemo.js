@@ -30,7 +30,7 @@ export function seed(now = Date.now()) {
   const make = (id, title, grade, educatorId, startMin, extra = {}) => ({
     id, title, description: null, grade, educator_id: educatorId,
     scheduled_start: iso(now, startMin), scheduled_end: iso(now, startMin + 60),
-    actual_start: null, actual_end: null, status: "scheduled", chat_enabled: true, ...extra,
+    actual_start: null, actual_end: null, status: "scheduled", chat_enabled: true, approval: "approved", ...extra,
   });
   return {
     sessions: [
@@ -39,6 +39,8 @@ export function seed(now = Date.now()) {
       make("demo-s3", "Arithmetic progressions", "Class 10", "demo-t1", 60 * 26),
       make("demo-s4", "Electrostatics: Coulomb's law", "Class 12", "demo-t2", 60 * 50),
       make("demo-s8", "Fractions and decimals", "Class 8", "demo-t1", 60 * 3),
+      // Scheduled by a teacher, waiting for an admin to approve it.
+      make("demo-s9", "Trigonometry: heights and distances", "Class 10", "demo-t2", 60 * 28, { approval: "pending" }),
       make("demo-s5", "Polynomials: zeroes and coefficients", "Class 10", "demo-t1", -60 * 48, { status: "ended", actual_start: iso(now, -60 * 48), actual_end: iso(now, -60 * 47) }),
       make("demo-s6", "Chemical reactions and equations", "Class 10", "demo-t2", -60 * 24, { status: "ended", actual_start: iso(now, -60 * 24), actual_end: iso(now, -60 * 23) }),
       make("demo-s7", "Current electricity (moved)", "Class 12", "demo-t2", -60 * 30, { status: "cancelled" }),
@@ -89,7 +91,9 @@ const validTitle = (value) => {
   if (!title || title.length > 150) throw new Error("Add a title (up to 150 characters).");
   return title;
 };
+let nextId = 0; // two classes made in the same millisecond still get different ids
 const open = (s) => ["scheduled", "live"].includes(s.status);
+const approved = (s) => (s.approval || "approved") === "approved";
 const byStart = (a, b) => new Date(a.scheduled_start) - new Date(b.scheduled_start);
 
 function find(db, id) {
@@ -108,7 +112,7 @@ export function run(db, action, body = {}) {
       return {
         my_grade: mine,
         upcoming: mine === null ? [] : db.sessions
-          .filter((s) => open(s) && (s.status === "live" || new Date(s.scheduled_end) > now) && classKey(s.grade) === classKey(mine))
+          .filter((s) => open(s) && approved(s) && (s.status === "live" || new Date(s.scheduled_end) > now) && classKey(s.grade) === classKey(mine))
           .sort(byStart).map((s) => ({ ...view(s), eligible: true })),
         mine: db.sessions.filter((s) => db.attended[s.id] && s.status !== "live").sort((a, b) => byStart(b, a))
           .map((s) => ({ ...view(s), attended_at: db.attended[s.id] })),
@@ -137,9 +141,11 @@ export function run(db, action, body = {}) {
     if (Number.isNaN(start.getTime())) throw new Error("Choose a valid start time.");
     const minutes = Math.min(360, Math.max(15, Number(body.duration_minutes) || 60));
     const session = {
-      id: `demo-${Date.now().toString(36)}`, title, description: String(body.description || "").trim() || null, grade, educator_id: educatorId,
+      id: `demo-${Date.now().toString(36)}-${(nextId += 1)}`, title, description: String(body.description || "").trim() || null, grade, educator_id: educatorId,
       scheduled_start: start.toISOString(), scheduled_end: new Date(start.getTime() + minutes * 60000).toISOString(),
       actual_start: null, actual_end: null, status: "scheduled", chat_enabled: true,
+      // A teacher's class waits for an admin; an admin's class is approved.
+      approval: body.portal === "admin" ? "approved" : "pending",
     };
     db.sessions.push(session);
     return { session: view(session) };
@@ -181,6 +187,16 @@ export function run(db, action, body = {}) {
     return { session: view(s) };
   }
 
+  if (action === "review") {
+    if (body.portal !== "admin") throw new Error("forbidden: only an admin can approve classes");
+    const s = find(db, body.session_id);
+    if (body.decision !== "approve" && body.decision !== "reject") throw new Error("decision must be approve or reject");
+    if (s.status !== "scheduled") throw new Error("Only a class that hasn't started can be approved or rejected.");
+    s.approval = body.decision === "approve" ? "approved" : "rejected";
+    if (s.approval === "rejected") s.status = "cancelled";
+    return { ok: true, approval: s.approval };
+  }
+
   if (action === "delete") {
     const s = find(db, body.session_id);
     if (s.status === "live") throw new Error("This class is live. End it first.");
@@ -198,7 +214,9 @@ export function run(db, action, body = {}) {
     if (!asTeacher && !asAdmin) {
       const check = liveClassEligibility(body.student_grade, s.grade);
       if (!check.eligible) throw Object.assign(new Error(check.message), { code: "not_eligible", status: 403 });
+      if (!approved(s)) throw Object.assign(new Error("This class isn't open yet."), { code: "not_eligible", status: 403 });
     }
+    if (asTeacher && s.status !== "live" && !approved(s)) throw new Error("This class is waiting for an admin to approve it. You can start it once it's approved.");
     if (!asTeacher && s.status !== "live") throw new Error(asAdmin ? "The class hasn't started yet. You can join once the teacher goes live." : "The class hasn't started yet. Join when your teacher goes live.");
     if (asAdmin) return { demo: true, role: "admin", session: { ...view(s), educator_name: teacherOf(s.educator_id) } };
     if (asTeacher && s.status !== "live") Object.assign(s, { status: "live", actual_start: s.actual_start || now.toISOString() });
