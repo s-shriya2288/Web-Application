@@ -101,9 +101,9 @@ describe("admin live classes page", () => {
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Title" }), { target: { value: "Light and optics" } });
     fireEvent.change(within(dialog).getByRole("combobox", { name: "Class" }), { target: { value: "Class 8" } });
     fireEvent.change(within(dialog).getByRole("combobox", { name: "Teacher" }), { target: { value: "t2" } });
-    fireEvent.change(within(dialog).getByRole("spinbutton", { name: "Duration (minutes)" }), { target: { value: "75" } });
+    fireEvent.change(within(dialog).getByRole("spinbutton", { name: "Duration (minutes)" }), { target: { value: "45" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
-    await waitFor(() => expect(p.onUpdate).toHaveBeenCalledWith(p.upcoming[1], { title: "Light and optics", grade: "Class 8", educator_id: "t2", duration_minutes: 75 }));
+    await waitFor(() => expect(p.onUpdate).toHaveBeenCalledWith(p.upcoming[1], { title: "Light and optics", grade: "Class 8", educator_id: "t2", duration_minutes: 45 }));
   });
 
   it("locks class, teacher and start time when editing a live class", () => {
@@ -215,10 +215,10 @@ describe("admin live classes page", () => {
     fireEvent.change(within(dialog).getByLabelText("Starts at"), { target: { value: "2026-12-07T10:00" } });
     fireEvent.change(within(dialog).getByRole("spinbutton", { name: "Duration (minutes)" }), { target: { value: "5" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Schedule class" }));
-    expect(within(dialog).getByRole("alert")).toHaveTextContent("Duration must be 15 to 360 minutes.");
-    fireEvent.change(within(dialog).getByRole("spinbutton", { name: "Duration (minutes)" }), { target: { value: "75" } });
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("A class can be 15 to 60 minutes long.");
+    fireEvent.change(within(dialog).getByRole("spinbutton", { name: "Duration (minutes)" }), { target: { value: "40" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Schedule class" }));
-    await waitFor(() => expect(p.onSchedule).toHaveBeenCalledWith(expect.objectContaining({ grade: "JEE batch", educator_id: "admin1", duration_minutes: 75 })));
+    await waitFor(() => expect(p.onSchedule).toHaveBeenCalledWith(expect.objectContaining({ grade: "JEE batch", educator_id: "admin1", duration_minutes: 40 })));
   });
 
   it("shows a Start button on the admin's own scheduled class in the overview", () => {
@@ -279,12 +279,12 @@ describe("live class local demo mode", () => {
     const live = upcoming.find((s) => s.status === "live");
     const scheduled = upcoming.find((s) => s.status === "scheduled");
     const start = new Date(Date.now() + 3 * 3600000).toISOString();
-    const { session } = await handle("update", { session_id: scheduled.id, title: "Renamed", scheduled_start: start, duration_minutes: 90, grade: "Class 12", educator_id: "demo-t2" });
+    const { session } = await handle("update", { session_id: scheduled.id, title: "Renamed", scheduled_start: start, duration_minutes: 50, grade: "Class 12", educator_id: "demo-t2" });
     expect(session).toMatchObject({ title: "Renamed", scheduled_start: start, grade: "Class 12", educator_id: "demo-t2" });
-    expect(new Date(session.scheduled_end) - new Date(start)).toBe(90 * 60000);
+    expect(new Date(session.scheduled_end) - new Date(start)).toBe(50 * 60000);
     await expect(handle("update", { session_id: live.id, scheduled_start: start })).rejects.toThrow(/already live/);
     await expect(handle("update", { session_id: live.id, grade: "Class 9" })).rejects.toThrow(/already live/);
-    expect((await handle("update", { session_id: live.id, duration_minutes: 120 })).session.title).toBe(live.title);
+    expect((await handle("update", { session_id: live.id, duration_minutes: 30 })).session.title).toBe(live.title);
     await expect(handle("update", { session_id: "demo-s5", title: "Nope" })).rejects.toThrow(/finished/);
   });
 
@@ -324,7 +324,7 @@ describe("edit helpers", () => {
   it("sends only the changed fields, and never start, class or teacher for a live class", () => {
     expect(classChanges(session, form({ title: " New ", grade: "Class 8" }))).toEqual({ title: "New", grade: "Class 8" });
     expect(classChanges(session, form({ educator_id: "t2" }))).toEqual({ educator_id: "t2" });
-    expect(classChanges({ ...session, status: "live" }, form({ grade: "Class 8", educator_id: "t2", scheduled_start: "2026-12-08T10:00", duration_minutes: 90 }))).toEqual({ duration_minutes: 90 });
+    expect(classChanges({ ...session, status: "live" }, form({ grade: "Class 8", educator_id: "t2", scheduled_start: "2026-12-08T10:00", duration_minutes: 45 }))).toEqual({ duration_minutes: 45 });
   });
 });
 

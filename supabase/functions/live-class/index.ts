@@ -330,7 +330,7 @@ Deno.serve(async (req) => {
       let minutes = Math.round((new Date(String(session.scheduled_end)).getTime() - new Date(String(session.scheduled_start)).getTime()) / 60000);
       if (body.duration_minutes !== undefined) {
         minutes = Number(body.duration_minutes);
-        if (!Number.isInteger(minutes) || minutes < 15 || minutes > 360) throw new Error("Duration must be 15 to 360 minutes.");
+        if (!Number.isInteger(minutes) || minutes < 15 || minutes > 60) throw new Error("A class can be 15 to 60 minutes long.");
       }
       if (changes.scheduled_start || body.duration_minutes !== undefined) changes.scheduled_end = new Date(start.getTime() + minutes * 60000).toISOString();
       if (body.educator_id !== undefined && body.educator_id !== session.educator_id) {

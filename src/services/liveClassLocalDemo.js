@@ -147,7 +147,8 @@ export function run(db, action, body = {}) {
     const title = validTitle(body.title);
     const start = new Date(body.scheduled_start);
     if (Number.isNaN(start.getTime())) throw new Error("Choose a valid start time.");
-    const minutes = Math.min(360, Math.max(15, Number(body.duration_minutes) || 60));
+    const minutes = Number(body.duration_minutes ?? 60);
+    if (!Number.isInteger(minutes) || minutes < 15 || minutes > 60) throw new Error("A class can be 15 to 60 minutes long.");
     const session = {
       id: `demo-${Date.now().toString(36)}-${(nextId += 1)}`, title, description: String(body.description || "").trim() || null, grade, educator_id: educatorId,
       scheduled_start: start.toISOString(), scheduled_end: new Date(start.getTime() + minutes * 60000).toISOString(),
@@ -176,7 +177,7 @@ export function run(db, action, body = {}) {
     let minutes = Math.round((new Date(s.scheduled_end) - new Date(s.scheduled_start)) / 60000);
     if (body.duration_minutes !== undefined) {
       minutes = Number(body.duration_minutes);
-      if (!Number.isInteger(minutes) || minutes < 15 || minutes > 360) throw new Error("Duration must be 15 to 360 minutes.");
+      if (!Number.isInteger(minutes) || minutes < 15 || minutes > 60) throw new Error("A class can be 15 to 60 minutes long.");
     }
     if (next.scheduled_start || body.duration_minutes !== undefined) next.scheduled_end = new Date(start.getTime() + minutes * 60000).toISOString();
     if (body.grade !== undefined && cleanClass(body.grade) !== s.grade) {

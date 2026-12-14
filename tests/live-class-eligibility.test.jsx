@@ -158,7 +158,7 @@ describe("local demo store: classes are for one school class", () => {
   it("classes can be any level or a typed label, matched to the student's class", () => {
     const start = new Date(Date.now() + 3600000).toISOString();
     const { session: kg } = run(db, "schedule", { portal: "teacher", grade: "Kindergarten", title: "Colours", scheduled_start: start, duration_minutes: 20 });
-    const { session: jee } = run(db, "schedule", { portal: "teacher", grade: "JEE batch", title: "Kinematics", scheduled_start: start, duration_minutes: 75 });
+    const { session: jee } = run(db, "schedule", { portal: "teacher", grade: "JEE batch", title: "Kinematics", scheduled_start: start, duration_minutes: 55 });
     expect(ids("KG")).toContain(kg.id);
     expect(ids("jee  Batch")).toContain(jee.id);
     expect(ids("10th Grade")).not.toContain(kg.id);

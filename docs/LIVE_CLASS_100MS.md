@@ -127,7 +127,7 @@ allowed, check the template's role permissions in the 100ms dashboard.
 - Admins can teach a class themselves: the Teacher list has "Me (name)",
   picked by default. Their own scheduled class shows a Start button in the
   overview (`is_mine` from the function), and join treats them as the teacher.
-- Duration is typed (15-360 minutes) with suggestions. Titles just can't be
+- Duration is typed (15-60 minutes: a class is at most 1 hour) with suggestions. Titles just can't be
   empty (no 3-character minimum). The form error names only what's missing.
 - Admin sidebar: Live Now and Past Classes removed (tabs on the page);
   the All tab removed (`/admin/liveclasses/all` redirects to the overview).

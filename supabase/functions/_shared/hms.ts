@@ -73,7 +73,7 @@ export function validateSchedule(body: Record<string, unknown> | null) {
   if (!grade) throw new Error("Choose which class this is for.");
   if (!title || title.length > 150) throw new Error("Add a title (up to 150 characters).");
   if (Number.isNaN(start.getTime())) throw new Error("Choose a start time.");
-  if (!Number.isInteger(minutes) || minutes < 15 || minutes > 360) throw new Error("Duration must be 15 to 360 minutes.");
+  if (!Number.isInteger(minutes) || minutes < 15 || minutes > 60) throw new Error("A class can be 15 to 60 minutes long."); // at most 1 hour
   const description = String(body?.description ?? "").trim().slice(0, 2000) || null;
   return { grade, title, description, start, end: new Date(start.getTime() + minutes * 60000) };
 }

@@ -1,7 +1,7 @@
 // Form controls shared by the teacher and admin schedule / edit forms.
 //   ClassPicker: pick a class (Pre-K, Kindergarten, Class 1-12, College /
 //     University, Competitive Exams) or "Other" and type one.
-//   DurationInput: minutes, typed freely (15-360) with common values suggested.
+//   DurationInput: minutes, typed freely (15-60, a class is at most 1 hour) with common values suggested.
 import { useId, useState } from "react";
 import { CLASS_OPTIONS } from "../../services/liveClassEligibility";
 import { DURATIONS, MAX_DURATION, MIN_DURATION } from "../../services/liveClassTime";

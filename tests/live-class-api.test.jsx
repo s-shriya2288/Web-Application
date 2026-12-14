@@ -46,21 +46,23 @@ describe("100ms webhooks", () => {
 });
 
 describe("scheduling input", () => {
-  const ok = { grade: "Class 8", title: "Algebra", scheduled_start: "2026-12-10T10:00:00Z", duration_minutes: 90 };
+  const ok = { grade: "Class 8", title: "Algebra", scheduled_start: "2026-12-10T10:00:00Z", duration_minutes: 60 };
   it("accepts a valid class and computes the end", () => {
     const v = validateSchedule(ok);
-    expect(v.end.toISOString()).toBe("2026-12-10T11:30:00.000Z");
+    expect(v.end.toISOString()).toBe("2026-12-10T11:00:00.000Z");
     expect(v.grade).toBe("Class 8");
     expect(validateSchedule({ ...ok, grade: "8th Grade" }).grade).toBe("Class 8");
     expect(validateSchedule({ ...ok, grade: "JEE batch" }).grade).toBe("JEE batch"); // a typed class
     expect(validateSchedule({ ...ok, title: "A" }).title).toBe("A"); // no minimum length
-    expect(validateSchedule({ ...ok, duration_minutes: 75 }).end.toISOString()).toBe("2026-12-10T11:15:00.000Z"); // any typed duration
+    expect(validateSchedule({ ...ok, duration_minutes: 35 }).end.toISOString()).toBe("2026-12-10T10:35:00.000Z"); // any typed duration up to 1 hour
+    expect(() => validateSchedule({ ...ok, duration_minutes: 61 })).toThrow("A class can be 15 to 60 minutes long.");
+    expect(() => validateSchedule({ ...ok, duration_minutes: 90 })).toThrow("A class can be 15 to 60 minutes long.");
   });
   it("rejects bad input, and never asks for a course", () => {
     expect(() => validateSchedule({ ...ok, grade: undefined })).toThrow("Choose which class this is for.");
     expect(() => validateSchedule({ ...ok, grade: "   " })).toThrow("Choose which class this is for.");
     expect(() => validateSchedule({ ...ok, title: "  " })).toThrow(/Add a title/);
-    expect(() => validateSchedule({ ...ok, duration_minutes: 5 })).toThrow(/Duration/);
+    expect(() => validateSchedule({ ...ok, duration_minutes: 5 })).toThrow("A class can be 15 to 60 minutes long.");
     expect(() => validateSchedule(ok)).not.toThrow();
   });
 });
