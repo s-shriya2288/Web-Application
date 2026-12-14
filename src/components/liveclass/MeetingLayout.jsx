@@ -45,10 +45,15 @@ function RoundButton({ control }) {
   );
 }
 
+// Same width as Tailwind's md: breakpoint, where the panel sits beside the stage.
+const isWideScreen = () => typeof window === "undefined" || typeof window.matchMedia !== "function" || window.matchMedia("(min-width: 768px)").matches;
+
 export default function MeetingLayout({
   title, subtitle, startedAt, watching, youLabel, stage, chat, people, panels = [], peopleBadge, controls = [], leave, notice, banner, defaultPanel = "chat", children,
 }) {
-  const [panel, setPanel] = useState(defaultPanel); // "chat" | "people" | null
+  // On phone-sized screens the side panel covers the class and its controls
+  // (End class, Leave), so it starts closed there; the chat button opens it.
+  const [panel, setPanel] = useState(() => (isWideScreen() ? defaultPanel : null)); // "chat" | "people" | null
   const elapsed = useElapsed(startedAt);
   const toggle = (name) => setPanel((p) => (p === name ? null : name));
   const sideControls = [

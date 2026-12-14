@@ -12,7 +12,7 @@
 // token, attendance, class end. Without one (/<portal>/live-class/join) it uses
 // a 100ms room code for local testing (.env, ?code=..., or typed in).
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import {
   HMSNotificationTypes,
   selectIsConnectedToRoom,
@@ -50,14 +50,15 @@ const isHostRole = (roleName) => HOST_ROLES.includes(String(roleName || "").toLo
 // Where "Back to live classes" goes.
 const listPathFor = (portal) => (portal === "admin" ? "/admin/liveclasses" : `/${portal}/live-class`);
 
-function Setup({ portal, sessionId, initialCode, user, onJoined }) {
+function Setup({ portal, sessionId, initialCode, user, onJoined, ownClass = false }) {
   const [name, setName] = useState(() => displayNameFor(user));
   const [code, setCode] = useState(initialCode);
   const [error, setError] = useState("");
   const [notEligible, setNotEligible] = useState(""); // message for the pop-up
   const [joining, setJoining] = useState(false);
-  const isTeacher = portal === "teacher";
-  const isAdmin = portal === "admin";
+  // An admin opening a class they teach themselves sees the teacher's wording.
+  const isTeacher = portal === "teacher" || (portal === "admin" && ownClass);
+  const isAdmin = portal === "admin" && !ownClass;
 
   async function join(event) {
     event.preventDefault();
@@ -86,7 +87,7 @@ function Setup({ portal, sessionId, initialCode, user, onJoined }) {
         await joinWithToken({ authToken: token, userName, viewer: role === "student", cameraOff: role === "admin" });
         onJoined({ session });
       } else {
-        await joinWithRoomCode({ roomCode, userName, userId: user?.id, viewer: !isTeacher });
+        await joinWithRoomCode({ roomCode, userName, userId: user?.id, viewer: portal !== "teacher" });
         onJoined({});
       }
     } catch (err) {
@@ -320,6 +321,8 @@ export default function LiveClassRoom({ portal = "student" }) {
   const connected = useHmsStore(selectIsConnectedToRoom);
   const [outcome, setOutcome] = useState(null);
   const initialCode = parseRoomCode(searchParams.get("code")) || defaultRoomCode(portal);
+  // Set by the admin Live Classes page when the admin teaches this class.
+  const ownClass = Boolean(useLocation().state?.ownClass);
 
   // Room ended / removed / fatal errors, sent by 100ms.
   useEffect(() => {
@@ -358,5 +361,5 @@ export default function LiveClassRoom({ portal = "student" }) {
   }
   if (connected) return <Room portal={portal} sessionId={sessionId} session={joined.session} onLeft={setOutcome} />;
   if (outcome) return <Ended portal={portal} outcome={outcome} onRejoin={() => setOutcome(null)} />;
-  return <Setup portal={portal} sessionId={sessionId} initialCode={initialCode} user={user} onJoined={(info) => { setJoined(info); setOutcome(null); }} />;
+  return <Setup portal={portal} sessionId={sessionId} initialCode={initialCode} user={user} ownClass={ownClass} onJoined={(info) => { setJoined(info); setOutcome(null); }} />;
 }

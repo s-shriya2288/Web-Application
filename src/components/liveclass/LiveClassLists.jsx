@@ -260,17 +260,19 @@ export function TeacherLiveClassesView({ upcoming = [], past = [], loading, erro
   const [form, setForm] = useState({ grade: "", title: "", description: "", scheduled_start: "", duration_minutes: 60 });
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+  const [notice, setNotice] = useState("");
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const setValue = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
 
   async function submit(event) {
     event.preventDefault();
     const problem = formProblem(form);
-    if (problem) { setFormError(problem); return; }
-    setSaving(true); setFormError("");
+    if (problem) { setFormError(problem); setNotice(""); return; }
+    setSaving(true); setFormError(""); setNotice("");
     try {
       await onSchedule({ ...form, grade: form.grade.trim(), title: form.title.trim(), description: form.description.trim(), scheduled_start: new Date(form.scheduled_start).toISOString(), duration_minutes: Number(form.duration_minutes) });
       setForm((f) => ({ ...f, title: "", description: "", scheduled_start: "" }));
+      setNotice("Sent to the admin for approval. Students will see the class once it's approved.");
     } catch (err) { setFormError(err?.message || "Couldn't schedule the class."); } finally { setSaving(false); }
   }
 
@@ -278,13 +280,13 @@ export function TeacherLiveClassesView({ upcoming = [], past = [], loading, erro
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <h1 className="font-display text-2xl font-bold text-text">Live classes</h1>
-      <p className="mt-1 text-sm text-text/55">Schedule a lecture for a class (Class 1 to 12, Pre-K, College, or type your own). Students of that class see it under Upcoming, then watch live and chat.</p>
+      <p className="mt-1 text-sm text-text/55">Schedule a lecture for a class (Class 1 to 12, Pre-K, College, or type your own). An admin approves it, then students of that class see it under Upcoming, watch live and chat.</p>
 
       <form onSubmit={submit} className="mt-6 grid gap-3 rounded-2xl bg-white p-5 shadow-sm sm:grid-cols-2" noValidate>
         <h2 className="font-semibold text-text sm:col-span-2">Schedule a class</h2>
         <div className="block text-sm font-semibold text-text">Class
           <ClassPicker value={form.grade} onChange={setValue("grade")} className={field} />
-          {form.grade.trim() ? <span className="mt-1 block text-xs font-normal text-text/55">Only {form.grade.trim()} students will see this class and can join it.</span> : null}
+          {form.grade.trim() ? <span className="mt-1 block text-xs font-normal text-text/55">Once an admin approves it, only {form.grade.trim()} students will see this class and can join it.</span> : null}
         </div>
         <label className="block text-sm font-semibold text-text">Title
           <input value={form.title} onChange={set("title")} maxLength={150} placeholder="e.g. Chapter 4: Quadratic equations" className={field} />
@@ -299,6 +301,7 @@ export function TeacherLiveClassesView({ upcoming = [], past = [], loading, erro
           <textarea value={form.description} onChange={set("description")} maxLength={2000} rows={2} placeholder="What the class covers" className={field} />
         </label>
         {formError && <p className="rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger sm:col-span-2" role="alert">{formError}</p>}
+        {notice && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 sm:col-span-2" role="status">{notice}</p>}
         <div className="sm:col-span-2"><Button type="submit" disabled={saving}>{saving ? "Scheduling…" : "Schedule class"}</Button></div>
       </form>
 
@@ -310,19 +313,19 @@ export function TeacherLiveClassesView({ upcoming = [], past = [], loading, erro
             {upcoming.length === 0 ? <Empty title="Nothing scheduled" body="Schedule a class above." /> : (
               <ul className="space-y-3">{upcoming.map((s) => (
                 <ClassCard key={s.id} session={s} meta={`${dateTime(s.scheduled_start)} · ${minutesBetween(s.scheduled_start, s.scheduled_end)} min`}
-                  right={<>{s.status === "live" ? <Badge live>Live</Badge> : <Badge>{whenLabel(s, now)}</Badge>}
+                  right={<>{s.status === "live" ? <Badge live>Live</Badge> : s.approval === "pending" ? <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">Waiting for approval</span> : <Badge>{whenLabel(s, now)}</Badge>}
                     {onUpdate && <button type="button" className={smallButton} onClick={() => setEditing(s)} aria-label={`Edit ${s.title}`}>Edit</button>}
                     {s.status === "scheduled" && onCancel && <button type="button" className={smallButton} onClick={() => ask("cancel", s)} aria-label={`Cancel ${s.title}`}>Cancel</button>}
                     {s.status === "scheduled" && onDelete && <button type="button" className={smallDanger} onClick={() => ask("delete", s)} aria-label={`Delete ${s.title}`}>Delete</button>}
-                    <Button onClick={() => onStart(s)}>{s.status === "live" ? "Rejoin" : "Start class"}</Button></>} />
+                    {s.approval === "pending" && s.status !== "live" ? null : <Button onClick={() => onStart(s)}>{s.status === "live" ? "Rejoin" : "Start class"}</Button>}</>} />
               ))}</ul>
             )}
             <h2 className="mb-3 mt-8 font-semibold text-text">Past classes</h2>
             {past.length === 0 ? <Empty title="No past classes" body="Ended classes appear here." /> : (
               <ul className="space-y-3">{past.map((s) => (
-                <ClassCard key={s.id} session={s} meta={`${s.status === "cancelled" ? "Cancelled" : "Held"} ${dateTime(s.actual_start || s.scheduled_start)}`}
+                <ClassCard key={s.id} session={s} meta={`${s.status === "cancelled" ? (s.approval === "rejected" ? "Not approved," : "Cancelled") : "Held"} ${dateTime(s.actual_start || s.scheduled_start)}`}
                   right={<>
-                    <span className="rounded-full bg-text/5 px-2.5 py-1 text-xs font-semibold text-text/60">{s.status === "cancelled" ? "Cancelled" : "Ended"}</span>
+                    <span className="rounded-full bg-text/5 px-2.5 py-1 text-xs font-semibold text-text/60">{s.status === "cancelled" ? (s.approval === "rejected" ? "Not approved" : "Cancelled") : "Ended"}</span>
                     {s.status === "cancelled" && onDelete && <button type="button" className={smallDanger} onClick={() => ask("delete", s)} aria-label={`Delete ${s.title}`}>Delete</button>}
                   </>} />
               ))}</ul>
