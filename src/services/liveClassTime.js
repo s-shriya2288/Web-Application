@@ -37,9 +37,9 @@ export function pickReminders(upcoming = [], now = new Date(), limit = 3) {
 
 
 // Form helpers shared by the teacher and admin schedule / edit forms.
-export const DURATIONS = [30, 45, 60, 90, 120, 180]; // suggestions; any 15-360 minutes can be typed
+export const DURATIONS = [15, 30, 45, 60]; // suggestions; any 15-60 minutes can be typed (a class is at most 1 hour)
 export const MIN_DURATION = 15;
-export const MAX_DURATION = 360;
+export const MAX_DURATION = 60;
 
 // What's missing in a schedule / edit form, as one sentence naming only those
 // things ("Choose a teacher."), or "" when the form can be sent.
@@ -54,7 +54,7 @@ export function formProblem(form, { needTeacher = false } = {}) {
     return `${text[0].toUpperCase()}${text.slice(1)}.`;
   }
   const minutes = Number(form.duration_minutes);
-  if (!Number.isInteger(minutes) || minutes < MIN_DURATION || minutes > MAX_DURATION) return `Duration must be ${MIN_DURATION} to ${MAX_DURATION} minutes.`;
+  if (!Number.isInteger(minutes) || minutes < MIN_DURATION || minutes > MAX_DURATION) return `A class can be ${MIN_DURATION} to ${MAX_DURATION} minutes long.`;
   return "";
 }
 export const durationMinutes = (s) => Math.max(0, Math.round((new Date(s?.scheduled_end) - new Date(s?.scheduled_start)) / 60000)) || 60;

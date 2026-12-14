@@ -2,7 +2,7 @@
 // the live-class edge function. Joining goes to /<portal>/live-class/:sessionId.
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { cancelLiveClass, deleteLiveClass, listLiveClasses, scheduleLiveClass, updateLiveClass } from "../../services/liveClassApi";
+import { cancelLiveClass, deleteLiveClass, listLiveClasses, requestLiveClassAccess, scheduleLiveClass, updateLiveClass } from "../../services/liveClassApi";
 import { StudentLiveClassesView, TeacherLiveClassesView } from "./LiveClassLists";
 
 function useLiveClasses(portal) {
@@ -34,7 +34,8 @@ export function TeacherLiveClasses() {
   const navigate = useNavigate();
   const { loading, error, data, reload } = useLiveClasses("teacher");
   return (
-    <TeacherLiveClassesView upcoming={data.upcoming} past={data.past} loading={loading} error={error} onRetry={reload}
+    <TeacherLiveClassesView upcoming={data.upcoming} past={data.past} access={loading ? "loading" : data.access ?? "approved"} loading={loading} error={error} onRetry={reload}
+        onRequestAccess={async () => { await requestLiveClassAccess(); reload(); }}
         onSchedule={async (input) => { await scheduleLiveClass(input); reload(); }}
         onStart={(s) => navigate(`/teacher/live-class/${s.id}`)}
         onUpdate={async (s, changes) => { await updateLiveClass(s.id, changes); reload(); }}

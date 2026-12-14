@@ -22,11 +22,13 @@ export const joinLiveClass = (sessionId, portal) => call("join", { session_id: s
 export const leaveLiveClass = (sessionId) => call("leave", { session_id: sessionId });
 export const endLiveClass = (sessionId) => call("end", { session_id: sessionId });
 export const cancelLiveClass = (sessionId) => call("cancel", { session_id: sessionId });
-// input: { grade (class label), title, description?, scheduled_start, duration_minutes, educator_id? (admin) }
+// input: { grade (1-12), title, description?, scheduled_start, duration_minutes, educator_id? (admin) }
 // changes: any of title, description, scheduled_start, duration_minutes, grade, educator_id (admin)
 export const updateLiveClass = (sessionId, changes) => call("update", { session_id: sessionId, ...changes });
 export const deleteLiveClass = (sessionId) => call("delete", { session_id: sessionId });
-// Admin: approve or reject a class a teacher scheduled (decision: "approve" | "reject").
-export const reviewLiveClass = (sessionId, decision) => call("review", { session_id: sessionId, decision, portal: "admin" });
+// Teacher: ask the admin, once, to take live classes. -> { access: "pending" | "approved" }
+export const requestLiveClassAccess = () => call("request_access", { portal: "teacher" });
+// Admin: decision "approve" | "reject" | "remove" for a teacher's access.
+export const reviewLiveClassTeacher = (userId, decision) => call("review_teacher", { user_id: userId, decision, portal: "admin" });
 
 export { whenLabel } from "./liveClassTime";
