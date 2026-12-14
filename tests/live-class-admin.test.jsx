@@ -53,27 +53,19 @@ describe("admin live classes page", () => {
     expect(screen.queryByRole("button", { name: "Edit Polynomials" })).not.toBeInTheDocument();
   });
 
-  it("lets the admin approve or reject a class a teacher scheduled", async () => {
-    const onReview = vi.fn().mockResolvedValue();
-    const pending = row("s7", "Trigonometry", "scheduled", { approval: "pending", educator_name: "Mr. Arjun Verma" });
-    render(<AdminLiveClassesView {...props()} upcoming={[pending, row("s2", "Light", "scheduled", { approval: "approved" })]} onReview={onReview} tab="upcoming" />);
-    expect(screen.getByText(/"Trigonometry" by Mr. Arjun Verma is waiting for your approval/)).toBeInTheDocument();
-    expect(within(screen.getByRole("table")).getByText("Needs approval")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Approve Light" })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Approve Trigonometry" }));
-    await waitFor(() => expect(onReview).toHaveBeenCalledWith(pending, "approve"));
-    expect(await screen.findByText('"Trigonometry" approved. Class 10 students can see it now.')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Reject Trigonometry" }));
-    expect(screen.getByText(/Students won't see "Trigonometry" and Mr. Arjun Verma can't start it/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Reject class" }));
-    await waitFor(() => expect(onReview).toHaveBeenCalledWith(pending, "reject"));
-  });
-
-  it("shows a rejected class as not approved in Past", () => {
-    render(<AdminLiveClassesView {...props()} past={[row("s8", "Draft", "cancelled", { approval: "rejected" })]} tab="past" />);
-    expect(within(screen.getByRole("table")).getByText("Not approved")).toBeInTheDocument();
+  it("approves a teacher once from Teacher access", async () => {
+    const onReviewTeacher = vi.fn().mockResolvedValue();
+    render(<AdminLiveClassesView {...props()} onReviewTeacher={onReviewTeacher}
+      teacherAccess={[{ id: "t2", name: "Mr. Arjun Verma", status: "pending" }, { id: "t1", name: "Ms. Priya Sharma", status: "approved" }]} />);
+    expect(screen.getByText("Mr. Arjun Verma asked to take live classes.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    const dialog = screen.getByRole("dialog", { name: "Teacher access" });
+    expect(within(dialog).getByText("Asked for approval")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Remove access Ms. Priya Sharma" })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Approve Mr. Arjun Verma" }));
+    await waitFor(() => expect(onReviewTeacher).toHaveBeenCalledWith({ id: "t2", name: "Mr. Arjun Verma" }, "approve"));
+    expect(await screen.findByText("Mr. Arjun Verma can now schedule live classes.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Teacher access (1)" })).toBeInTheDocument();
   });
 
   it("shows which class each live class is for", () => {
@@ -372,22 +364,27 @@ describe("teacher live classes: edit, cancel, delete", () => {
     fireEvent.click(screen.getByRole("button", { name: "Schedule class" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Choose the class, add a title and pick a start time.");
     fireEvent.change(screen.getByRole("combobox", { name: /Class/ }), { target: { value: "Class 12" } });
-    expect(screen.getByText("Once an admin approves it, only Class 12 students will see this class and can join it.")).toBeInTheDocument();
+    expect(screen.getByText("Only Class 12 students will see this class and can join it.")).toBeInTheDocument();
     fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Optics" } });
     fireEvent.change(screen.getByLabelText("Starts at"), { target: { value: "2026-12-07T10:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Schedule class" }));
     await waitFor(() => expect(p.onSchedule).toHaveBeenCalledWith(expect.objectContaining({ grade: "Class 12", title: "Optics" })));
-    expect(await screen.findByRole("status")).toHaveTextContent("Sent to the admin for approval.");
   });
 
-  it("shows a class waiting for approval without Start, and a rejected one as not approved", () => {
+  it("asks the admin for approval once before the first class", async () => {
     const p = teacherProps();
-    render(<TeacherLiveClassesView {...p} upcoming={[row("s5", "Optics", "scheduled", { approval: "pending" }), row("s2", "Light", "scheduled", { approval: "approved" })]}
-      past={[row("s6", "Draft", "cancelled", { approval: "rejected" })]} />);
-    expect(screen.getByText("Waiting for approval")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Start class" })).toHaveLength(1); // only Light
-    expect(screen.getByRole("button", { name: "Edit Optics" })).toBeInTheDocument();
-    expect(screen.getByText("Not approved")).toBeInTheDocument();
+    const onRequestAccess = vi.fn().mockResolvedValue();
+    const { rerender } = render(<TeacherLiveClassesView {...p} access="none" onRequestAccess={onRequestAccess} />);
+    expect(screen.queryByRole("button", { name: "Schedule class" })).not.toBeInTheDocument();
+    expect(screen.getByText("Ask the admin to take live classes")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit Light" })).toBeInTheDocument(); // classes the admin made still show
+    fireEvent.click(screen.getByRole("button", { name: "Ask for approval" }));
+    await waitFor(() => expect(onRequestAccess).toHaveBeenCalled());
+    rerender(<TeacherLiveClassesView {...p} access="pending" onRequestAccess={onRequestAccess} />);
+    expect(screen.getByText("Waiting for the admin")).toBeInTheDocument();
+    rerender(<TeacherLiveClassesView {...p} access="approved" onRequestAccess={onRequestAccess} />);
+    expect(screen.getByRole("button", { name: "Schedule class" })).toBeInTheDocument();
+    expect(screen.queryByText("Waiting for the admin")).not.toBeInTheDocument();
   });
 
   it("deletes a cancelled class after confirming", async () => {

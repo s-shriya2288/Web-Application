@@ -223,18 +223,27 @@ Function actions added: `update`, `delete`; `join` accepts admins. Not deployed.
 - The 100ms webhook payload fields (`room_id`, `user_id`, `left_at`) follow the 100ms docs. Check
   them against the first real webhook.
 
-## Admin approval for teacher classes (2026-12-14)
+## Teacher approval, once (2026-12-14)
 
-- A class a **teacher** schedules starts as `approval = 'pending'`
-  (`live_class_grades.approval`). Students don't see it, and the teacher can't
-  start it ("This class is waiting for an admin to approve it…").
-- Classes an **admin** schedules (for a teacher or for themselves) are approved
-  straight away. Older classes with no row count as approved.
-- Admin page: a yellow "Needs approval" bar, a "Needs approval" status, and
-  **Approve** / **Reject** buttons on the row. Approve makes it visible to that
-  class's students. Reject asks to confirm, sets `approval = 'rejected'` and
-  cancels the class; Past shows it as "Not approved".
-- Function action: `review { session_id, decision: "approve" | "reject" }`,
-  admins only, scheduled classes only.
-- Editing an approved class does not send it back for approval.
-
+- A teacher needs the admin's approval **once** before they can schedule live
+  classes themselves. Until then their Live Class page shows "Ask the admin to
+  take live classes" with an **Ask for approval** button instead of the
+  schedule form; classes the admin scheduled for them still show and run.
+- The admin sees a yellow "Teacher access" bar when someone is waiting, and a
+  **Teacher access** button (with the number waiting). The panel lists every
+  teacher: Approve / Reject a request, Approve a teacher who hasn't asked, or
+  Remove access later. Removing access stops new classes only.
+- After approval the teacher schedules as many classes as they like; students
+  of that class see each one straight away (no approval per class).
+- Admins can always schedule a class for any teacher, approved or not.
+- Storage: table `live_class_teachers (user_id PK -> profiles ON DELETE CASCADE,
+  status pending | approved | rejected, requested_at, reviewed_at, reviewed_by)`,
+  migration `20261214090000_admin_live_class_teachers.sql` (RLS on, no policies),
+  rollback `scripts/rollback_20261214090000_admin_live_class_teachers.sql`.
+- Function: teacher `list` returns `access` ('none' | 'pending' | 'approved' |
+  'rejected'); new actions `request_access` (teacher) and `review_teacher
+  { user_id, decision: approve | reject | remove }` (admin); `schedule` by a
+  teacher needs `approved`. The admin `list` returns `teacher_access`.
+- The Teacher list leaves out educators deleted in Educator Management.
+- Also: the admin's own class opens with "Start your live class", and in the
+  meeting the chat panel starts closed on phone-width screens (it covered End class).
