@@ -85,6 +85,7 @@ const adminRoutes = (
       <Route path="liveclasses/past" element={<LiveClasses view="past" />} />
       <Route path="liveclasses/all" element={<Navigate to="/admin/liveclasses" replace />} />
       <Route path="liveclasses/schedule" element={<LiveClasses view="schedule" />} />
+      <Route path="liveclasses/teachers" element={<LiveClasses view="teachers" />} />
       <Route path="liveclasses/room/:sessionId" element={<LiveClassRoom portal="admin" />} />
   </>
 );

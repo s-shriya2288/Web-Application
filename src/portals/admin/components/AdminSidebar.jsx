@@ -26,6 +26,7 @@ import {
   IconPercent,
   IconVideo,
   IconCalendarPlus,
+  IconUserCheck,
 } from "./icons";
 import { useLogoutConfirm } from "../../../components/common/LogoutConfirm";
 import brandLogo from "../../../assets/brand-logo.png";
@@ -66,6 +67,7 @@ const NAV_SECTIONS = [
       { to: "/admin/liveclasses", label: "Classes Overview", icon: IconVideo, end: true },
       // Live now / Past are tabs on the Classes Overview page (not repeated here).
       { to: "/admin/liveclasses/schedule", label: "Schedule a Class", icon: IconCalendarPlus },
+      { to: "/admin/liveclasses/teachers", label: "Teacher Approvals", icon: IconUserCheck },
     ],
   },
   {
