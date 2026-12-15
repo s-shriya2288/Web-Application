@@ -198,14 +198,14 @@ export function run(db, action, body = {}) {
     const access = db.access || (db.access = {});
     const current = access[DEMO_TEACHER]?.status;
     if (current === "approved" || current === "pending") return { access: current };
-    access[DEMO_TEACHER] = { status: "pending", requested_at: now.toISOString() };
+    access[DEMO_TEACHER] = { status: "pending", requested_at: now.toISOString() }; // also clears "removed"
     return { access: "pending" };
   }
 
   if (action === "review_teacher") {
     if (body.portal !== "admin") throw new Error("forbidden: only an admin can approve teachers");
     if (!TEACHERS.some((t) => t.id === body.user_id)) throw new Error("Teacher not found");
-    const status = { approve: "approved", reject: "rejected", remove: "rejected" }[body.decision];
+    const status = { approve: "approved", reject: "rejected", remove: "removed" }[body.decision]; // the function stores "removed" as rejected + access_removed_at
     if (!status) throw new Error("decision must be approve, reject or remove");
     const access = db.access || (db.access = {});
     access[body.user_id] = { requested_at: now.toISOString(), ...access[body.user_id], status, reviewed_at: now.toISOString() };

@@ -42,3 +42,13 @@
 .ul-lc-dot { width: 6px; height: 6px; border-radius: 999px; background: #fff; animation: ul-lc-pulse 1.2s ease-in-out infinite; }
 @keyframes ul-lc-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .ul-lc-dot { animation: none; } }
+
+/* Teacher Approvals: full width, columns sized to what they hold. */
+.ul-lc-approvals .ul-edu-table { min-width: 760px; } /* the shared table is 1100px wide at least */
+.ul-lc-approvals .ul-edu-table-card { overflow-x: auto; }
+.ul-lc-approvals .ul-edu-table th:nth-child(1) { width: 26%; }
+.ul-lc-approvals .ul-edu-table th:nth-child(2) { width: 18%; }
+.ul-lc-approvals .ul-edu-table th:nth-child(3),
+.ul-lc-approvals .ul-edu-table th:nth-child(4) { width: 16%; }
+.ul-lc-pill.is-muted { background: #f2f4f7; color: #667085; }
+.ul-lc-pill.is-removed { background: #fef3f2; color: #b42318; }
