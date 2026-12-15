@@ -13,8 +13,8 @@
 // started, join a live class with the teacher's controls and end it for everyone
 // (this also closes the 100ms room). Classes that already ran can't be deleted:
 // they keep their attendance history.
-// Teacher access: a teacher asks once to take live classes; the admin approves
-// (Teacher access button / banner). After that the teacher schedules classes
+// Teacher approval: a teacher asks once to take live classes; the admin approves
+// on the Teacher Approvals page (/admin/liveclasses/teachers; the overview shows a banner). After that the teacher schedules classes
 // themselves. Classes the admin schedules for a teacher don't need it.
 // Data: the live-class edge function, which checks adm_is_platform_admin() like
 // every admin RPC.
@@ -153,54 +153,89 @@ const CONFIRM = {
 
 const ACCESS_LABEL = { pending: "Asked for approval", approved: "Approved", rejected: "Not approved", none: "Hasn't asked" };
 
-// Approve teachers once to take live classes, or remove that later.
-function TeacherAccessModal({ teachers, teacherAccess, onReview, onClose }) {
+// Teacher Approvals page (/admin/liveclasses/teachers): approve a teacher once
+// to take live classes, turn a request down, or remove access later.
+export function AdminTeacherApprovalsView({ teachers = [], teacherAccess = [], loading, error, onRetry, onReview }) {
   const [busy, setBusy] = useState("");
-  const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [search, setSearch] = useState("");
+  const [, flash, toastEl] = useToast();
   const statusOf = (id) => teacherAccess.find((a) => a.id === id)?.status ?? "none";
   const order = { pending: 0, approved: 1, rejected: 2, none: 3 };
-  const rows = [...teachers].sort((a, b) => order[statusOf(a.id)] - order[statusOf(b.id)] || a.name.localeCompare(b.name));
+  const q = search.trim().toLowerCase();
+  const rows = [...teachers]
+    .filter((t) => !q || t.name.toLowerCase().includes(q))
+    .sort((a, b) => order[statusOf(a.id)] - order[statusOf(b.id)] || a.name.localeCompare(b.name));
+  const count = (status) => teachers.filter((t) => statusOf(t.id) === status).length;
   async function review(teacher, decision) {
-    setBusy(`${teacher.id}:${decision}`); setError("");
-    try { await onReview(teacher, decision); } catch (err) { setError(err?.message || "That didn't work. Try again."); } finally { setBusy(""); }
+    setBusy(`${teacher.id}:${decision}`); setActionError("");
+    try {
+      await onReview(teacher, decision);
+      flash(decision === "approve" ? `${teacher.name} can now schedule live classes.` : decision === "remove" ? `${teacher.name} can no longer schedule live classes.` : `${teacher.name}'s request was turned down.`);
+    } catch (err) { setActionError(err?.message || "That didn't work. Try again."); } finally { setBusy(""); }
   }
   const button = (t, decision, label, primary) => (
     <button type="button" className={`ul-btn ${primary ? "ul-btn--primary" : "ul-btn--ghost"}`} disabled={Boolean(busy)}
       onClick={() => review(t, decision)} aria-label={`${label} ${t.name}`}>{busy === `${t.id}:${decision}` ? "Saving…" : label}</button>
   );
   return (
-    <Modal title="Teacher access" subtitle="Live classes" onClose={onClose} wide
-      footer={<button type="button" className="ul-btn ul-btn--ghost" onClick={onClose}>Done</button>}>
-      <p className="ul-lc-hint">A teacher is approved once. After that they can schedule live classes themselves. You can still schedule classes for any teacher.</p>
-      {error && <p className="ul-inst-field__error" role="alert">{error}</p>}
-      {rows.length === 0 ? <div className="ul-edu-empty">No teacher accounts yet.</div> : (
-        <table className="ul-edu-table">
-          <thead><tr><th>Teacher</th><th>Status</th><th aria-label="Actions" /></tr></thead>
-          <tbody>
-            {rows.map((t) => {
-              const status = statusOf(t.id);
-              return (
-                <tr key={t.id}>
-                  <td>{t.name}</td>
-                  <td><span className={`ul-lc-pill ${status === "pending" ? "is-pending" : status === "approved" ? "is-ended" : "is-cancelled"}`}>{ACCESS_LABEL[status]}</span></td>
-                  <td className="ul-lc-actions">
-                    {status === "pending" && <>{button(t, "approve", "Approve", true)}{button(t, "reject", "Reject")}</>}
-                    {status === "approved" && button(t, "remove", "Remove access")}
-                    {(status === "rejected" || status === "none") && button(t, "approve", "Approve", true)}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      )}
-    </Modal>
+    <div>
+      <div className="ul-edu-header">
+        <div>
+          <h2 className="ul-edu-header__title">Teacher Approvals</h2>
+          <p className="ul-edu-header__subtitle">A teacher is approved once. After that they schedule live classes themselves. You can still schedule classes for any teacher.</p>
+        </div>
+      </div>
+
+      <div className="ul-lc-stats">
+        <div className="ul-stat-card ul-lc-stat"><span>Waiting</span><strong>{count("pending")}</strong></div>
+        <div className="ul-stat-card ul-lc-stat"><span>Approved</span><strong>{count("approved")}</strong></div>
+        <div className="ul-stat-card ul-lc-stat"><span>Not approved</span><strong>{count("rejected")}</strong></div>
+        <div className="ul-stat-card ul-lc-stat"><span>Haven't asked</span><strong>{count("none")}</strong></div>
+      </div>
+
+      <div className="ul-edu-toolbar">
+        <label className="ul-edu-search">
+          <IconSearch size={14} color="var(--color-text-muted)" />
+          <input type="text" placeholder="Search teachers…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search teachers" />
+        </label>
+      </div>
+      {actionError && <p className="ul-inst-field__error" role="alert">{actionError}</p>}
+
+      <div className="ul-card ul-edu-table-card">
+        {loading ? <div className="ul-edu-empty" role="status">Loading teachers…</div>
+          : error ? <div className="ul-edu-empty" role="alert">{error} <button type="button" className="ul-btn ul-btn--ghost" onClick={onRetry}>Retry</button></div>
+          : rows.length === 0 ? <div className="ul-edu-empty">{q ? "No teachers match your search." : "No teacher accounts yet."}</div>
+          : (
+            <table className="ul-edu-table">
+              <thead><tr><th>Teacher</th><th>Status</th><th aria-label="Actions" /></tr></thead>
+              <tbody>
+                {rows.map((t) => {
+                  const status = statusOf(t.id);
+                  return (
+                    <tr key={t.id}>
+                      <td><div className="ul-lc-title">{t.name}</div></td>
+                      <td><span className={`ul-lc-pill ${status === "pending" ? "is-pending" : status === "approved" ? "is-ended" : "is-cancelled"}`}>{ACCESS_LABEL[status]}</span></td>
+                      <td className="ul-lc-actions">
+                        {status === "pending" && <>{button(t, "approve", "Approve", true)}{button(t, "reject", "Reject")}</>}
+                        {status === "approved" && button(t, "remove", "Remove access")}
+                        {(status === "rejected" || status === "none") && button(t, "approve", "Approve", true)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+      </div>
+      {toastEl}
+    </div>
   );
 }
 
 export function AdminLiveClassesView({
   teachers = [], me = null, teacherAccess = [], upcoming = [], past = [], loading, error, onRetry,
-  onSchedule, onUpdate, onCancel, onDelete, onEnd, onJoin, onReviewTeacher,
+  onSchedule, onUpdate, onCancel, onDelete, onEnd, onJoin, onOpenApprovals,
   tab: tabProp, onTabChange, scheduleOpen = false, onScheduleClose, now = new Date(),
 }) {
   const [ownTab, setOwnTab] = useState("upcoming");
@@ -209,7 +244,6 @@ export function AdminLiveClassesView({
   const [search, setSearch] = useState("");
   const [scheduling, setScheduling] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [accessOpen, setAccessOpen] = useState(false);
   const waiting = teacherAccess.filter((a) => a.status === "pending");
   const [confirm, setConfirm] = useState(null); // { kind: "cancel" | "end" | "delete", session }
   const [busy, setBusy] = useState(false);
@@ -254,10 +288,7 @@ export function AdminLiveClassesView({
           <h2 className="ul-edu-header__title">Live Classes</h2>
           <p className="ul-edu-header__subtitle">Every live class on the platform. Schedule a class for any class, teach it yourself or pick a teacher, edit, cancel or delete it, and join or end one that's live.</p>
         </div>
-        <div className="ul-lc-header-actions">
-          {onReviewTeacher && <button type="button" className="ul-btn ul-btn--ghost" onClick={() => setAccessOpen(true)}>Teacher access{waiting.length ? ` (${waiting.length})` : ""}</button>}
-          <button type="button" className="ul-btn ul-btn--primary" onClick={() => setScheduling(true)}>+ Schedule class</button>
-        </div>
+        <button type="button" className="ul-btn ul-btn--primary ul-lc-header-btn" onClick={() => setScheduling(true)}>+ Schedule class</button>
       </div>
 
       <div className="ul-lc-stats">
@@ -277,11 +308,11 @@ export function AdminLiveClassesView({
         </div>
       )}
 
-      {!loading && !error && onReviewTeacher && waiting.length > 0 && (
+      {!loading && !error && onOpenApprovals && waiting.length > 0 && (
         <div className="ul-lc-livebar ul-lc-approvebar">
-          <span className="ul-lc-pill is-pending">Teacher access</span>
+          <span className="ul-lc-pill is-pending">Teacher approval</span>
           <span className="ul-lc-livebar__text">{waiting.length === 1 ? `${waiting[0].name} asked to take live classes.` : `${waiting.length} teachers asked to take live classes.`}</span>
-          <button type="button" className="ul-btn ul-btn--primary" onClick={() => setAccessOpen(true)}>Review</button>
+          <button type="button" className="ul-btn ul-btn--primary" onClick={onOpenApprovals}>Review</button>
         </div>
       )}
 
@@ -329,11 +360,6 @@ export function AdminLiveClassesView({
 
       {showSchedule && <ClassFormModal teachers={teachers} me={me} onClose={closeSchedule}
         onSave={async (input) => { await onSchedule(input); flash(`Class scheduled. ${input.grade} students can see it now.`); }} />}
-      {accessOpen && <TeacherAccessModal teachers={teachers} teacherAccess={teacherAccess} onClose={() => setAccessOpen(false)}
-        onReview={async (t, decision) => {
-          await onReviewTeacher(t, decision);
-          flash(decision === "approve" ? `${t.name} can now schedule live classes.` : decision === "remove" ? `${t.name} can no longer schedule live classes.` : `${t.name}'s request was turned down.`);
-        }} />}
       {editing && <ClassFormModal teachers={teachers} me={me} session={editing} onClose={() => setEditing(null)}
         onSave={async (changes) => { await onUpdate(editing, changes); flash(`"${changes.title || editing.title}" was updated.`); }} />}
 
@@ -366,6 +392,10 @@ export default function AdminLiveClasses({ view = "upcoming" }) {
   const after = (fn) => async (...args) => { await fn(...args); load(); };
   const { teachers, me, upcoming, past, teacher_access: teacherAccess } = state.data;
   const scheduleOpen = view === "schedule";
+  if (view === "teachers") {
+    return <AdminTeacherApprovalsView teachers={teachers} teacherAccess={teacherAccess} loading={state.loading} error={state.error} onRetry={reload}
+      onReview={after((t, decision) => reviewLiveClassTeacher(t.id, decision))} />;
+  }
   return (
     <AdminLiveClassesView teachers={teachers} me={me} teacherAccess={teacherAccess} upcoming={upcoming} past={past} loading={state.loading} error={state.error} onRetry={reload}
       tab={TAB_PATHS[view] ? view : "upcoming"} onTabChange={(key) => navigate(TAB_PATHS[key])}
@@ -375,7 +405,7 @@ export default function AdminLiveClasses({ view = "upcoming" }) {
       onCancel={after((s) => cancelLiveClass(s.id))}
       onDelete={after((s) => deleteLiveClass(s.id))}
       onEnd={after((s) => endLiveClass(s.id))}
-      onReviewTeacher={after((t, decision) => reviewLiveClassTeacher(t.id, decision))}
+      onOpenApprovals={() => navigate("/admin/liveclasses/teachers")}
       onJoin={(s) => navigate(`/admin/liveclasses/room/${s.id}`, { state: { ownClass: Boolean(s.is_mine) } })} />
   );
 }

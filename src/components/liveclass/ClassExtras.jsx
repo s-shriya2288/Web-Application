@@ -251,7 +251,7 @@ export function DeviceSettings({ open, onClose, isHost }) {
   );
 
   return (
-    <Modal open={open} onClose={onClose} title="Settings" footer={<Button onClick={onClose}>Done</Button>}>
+    <Modal open={open} onClose={onClose} title="Settings" footer={<div className="flex flex-wrap justify-end gap-2"><Button size="sm" fullWidth={false} onClick={onClose}>Done</Button></div>}>
       <div className="space-y-4">
         {isHost && list(devices.videoInput, "camera", settings.videoInputDeviceId, "Camera")}
         {isHost && list(devices.audioInput, "mic", settings.audioInputDeviceId, "Microphone")}

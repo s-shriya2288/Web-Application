@@ -189,6 +189,7 @@ export const IconVideo = (p) => base(<><rect x="2" y="6" width="14" height="12" 
 export const IconBroadcast = (p) => base(<><circle cx="12" cy="12" r="2" /><path d="M16.24 7.76a6 6 0 0 1 0 8.48M7.76 16.24a6 6 0 0 1 0-8.48M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14" /></>, p);
 export const IconCalendarPlus = (p) => base(<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18M12 14v5M9.5 16.5h5" /></>, p);
 export const IconCheck = (p) => base(<path d="M20 6 9 17l-5-5" />, p);
+export const IconUserCheck = (p) => base(<><circle cx="9" cy="8" r="4" /><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 3.5 1.1M16 18l2 2 4-4" /></>, p);
 
 export const IconAlert = (p) =>
   base(

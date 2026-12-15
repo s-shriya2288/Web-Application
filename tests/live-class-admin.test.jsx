@@ -4,7 +4,7 @@ globalThis.React = React;
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { AdminLiveClassesView } from "../src/portals/admin/pages/LiveClasses";
+import { AdminLiveClassesView, AdminTeacherApprovalsView } from "../src/portals/admin/pages/LiveClasses";
 import { run, seed } from "../src/services/liveClassLocalDemo";
 import { LIVE_CLASS_LOCAL_DEMO } from "../src/services/liveClassApi";
 import { classChanges, toLocalInput } from "../src/services/liveClassTime";
@@ -53,19 +53,31 @@ describe("admin live classes page", () => {
     expect(screen.queryByRole("button", { name: "Edit Polynomials" })).not.toBeInTheDocument();
   });
 
-  it("approves a teacher once from Teacher access", async () => {
-    const onReviewTeacher = vi.fn().mockResolvedValue();
-    render(<AdminLiveClassesView {...props()} onReviewTeacher={onReviewTeacher}
-      teacherAccess={[{ id: "t2", name: "Mr. Arjun Verma", status: "pending" }, { id: "t1", name: "Ms. Priya Sharma", status: "approved" }]} />);
+  it("the overview points to Teacher Approvals when a teacher is waiting", () => {
+    const onOpenApprovals = vi.fn();
+    render(<AdminLiveClassesView {...props()} onOpenApprovals={onOpenApprovals}
+      teacherAccess={[{ id: "t2", name: "Mr. Arjun Verma", status: "pending" }]} />);
+    expect(screen.queryByRole("button", { name: /Teacher access/ })).not.toBeInTheDocument();
     expect(screen.getByText("Mr. Arjun Verma asked to take live classes.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Review" }));
-    const dialog = screen.getByRole("dialog", { name: "Teacher access" });
-    expect(within(dialog).getByText("Asked for approval")).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Remove access Ms. Priya Sharma" })).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Approve Mr. Arjun Verma" }));
-    await waitFor(() => expect(onReviewTeacher).toHaveBeenCalledWith({ id: "t2", name: "Mr. Arjun Verma" }, "approve"));
+    expect(onOpenApprovals).toHaveBeenCalled();
+  });
+
+  it("approves a teacher once on the Teacher Approvals page", async () => {
+    const onReview = vi.fn().mockResolvedValue();
+    render(<AdminTeacherApprovalsView teachers={[{ id: "t1", name: "Ms. Priya Sharma" }, { id: "t2", name: "Mr. Arjun Verma" }, { id: "t3", name: "Ms. Neha Rao" }]} onReview={onReview}
+      teacherAccess={[{ id: "t2", name: "Mr. Arjun Verma", status: "pending" }, { id: "t1", name: "Ms. Priya Sharma", status: "approved" }]} />);
+    expect(screen.getByRole("heading", { name: "Teacher Approvals" })).toBeInTheDocument();
+    const rows = screen.getAllByRole("row").slice(1).map((r) => r.textContent);
+    expect(rows[0]).toContain("Mr. Arjun Verma"); // waiting first
+    expect(screen.getByText("Asked for approval")).toBeInTheDocument();
+    expect(screen.getByText("Hasn't asked")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove access Ms. Priya Sharma" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Approve Mr. Arjun Verma" }));
+    await waitFor(() => expect(onReview).toHaveBeenCalledWith({ id: "t2", name: "Mr. Arjun Verma" }, "approve"));
     expect(await screen.findByText("Mr. Arjun Verma can now schedule live classes.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Teacher access (1)" })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: "Search teachers" }), { target: { value: "neha" } });
+    expect(screen.getAllByRole("row")).toHaveLength(2);
   });
 
   it("shows which class each live class is for", () => {

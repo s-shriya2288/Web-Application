@@ -131,7 +131,7 @@ function Setup({ portal, sessionId, initialCode, user, onJoined, ownClass = fals
         </form>
       </div>
       <NotEligibleModal open={Boolean(notEligible)} message={notEligible} onClose={() => setNotEligible("")}
-        action={<Link to={listPathFor(portal)} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white">Back to live classes</Link>} />
+        action={<Button as={Link} to={listPathFor(portal)} size="sm" fullWidth={false}>Back to live classes</Button>} />
     </div>
   );
 }
@@ -271,13 +271,13 @@ function Room({ portal, sessionId, session, onLeft }) {
         open={Boolean(confirm)}
         onClose={() => setConfirm(null)}
         title={confirm === "end" ? "End the class?" : "Leave the class?"}
-        footer={confirm === "end" ? <>
-          <Button variant="secondary" onClick={leave}>Just leave</Button>
-          <Button onClick={endForAll}>End for everyone</Button>
-        </> : <>
-          <Button variant="secondary" onClick={() => setConfirm(null)}>Stay</Button>
-          <Button onClick={leave}>Leave</Button>
-        </>}
+        footer={confirm === "end" ? <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" size="sm" fullWidth={false} onClick={leave}>Just leave</Button>
+          <Button size="sm" fullWidth={false} onClick={endForAll}>End for everyone</Button>
+        </div> : <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" size="sm" fullWidth={false} onClick={() => setConfirm(null)}>Stay</Button>
+          <Button size="sm" fullWidth={false} onClick={leave}>Leave</Button>
+        </div>}
       >
         <p className="text-sm text-text/60">
           {confirm === "end"
@@ -301,12 +301,13 @@ function Ended({ portal, outcome, onRejoin }) {
   const [title, body] = messages[outcome?.reason] || messages.left;
   return (
     <div className="mx-auto max-w-xl px-4 py-16 text-center sm:px-6">
-      <div className="rounded-2xl bg-white p-8 ring-1 ring-(--lp-line) shadow-[0_1px_2px_rgb(15_17_21/0.04)]">
+      <div className="rounded-2xl bg-white p-8 shadow-sm ring-1 ring-text/10">
         <h1 className="font-display text-2xl font-semibold tracking-tight text-(--lp-ink)">{title}</h1>
         <p className="mt-2 text-sm text-text/60">{outcome?.message || body}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <Link to={listPathFor(portal)} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white">Back to live classes</Link>
-          {!["ended-by-me", "ROOM_ENDED", "REMOVED_FROM_ROOM"].includes(outcome?.reason) && <Button variant="secondary" onClick={onRejoin}>Rejoin</Button>}
+          {/* Same size, side by side. */}
+          <Button as={Link} to={listPathFor(portal)} size="sm" fullWidth={false}>Back to live classes</Button>
+          {!["ended-by-me", "ROOM_ENDED", "REMOVED_FROM_ROOM"].includes(outcome?.reason) && <Button variant="secondary" size="sm" fullWidth={false} onClick={onRejoin}>Rejoin</Button>}
         </div>
       </div>
     </div>

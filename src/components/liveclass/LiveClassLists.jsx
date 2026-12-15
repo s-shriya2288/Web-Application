@@ -12,7 +12,7 @@ import { ClassPicker, DurationInput } from "./LiveClassFields";
 export function NotEligibleModal({ open, message, onClose, action }) {
   return (
     <Modal open={open} onClose={onClose} title="You're not eligible for this class"
-      footer={action || <Button onClick={onClose}>OK</Button>}>
+      footer={<div className="flex flex-wrap justify-end gap-2">{action || <Button size="sm" fullWidth={false} onClick={onClose}>OK</Button>}</div>}>
       <div className="flex gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-danger/10 text-lg text-danger" aria-hidden="true">!</span>
         <div className="text-sm leading-6 text-text/70">
@@ -209,10 +209,10 @@ function EditClassModal({ session, onClose, onSave }) {
   }
 
   return (
-    <Modal open onClose={onClose} hideClose title="Edit live class" footer={<>
-      <Button variant="secondary" onClick={onClose}>Cancel</Button>
-      <Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>
-    </>}>
+    <Modal open onClose={onClose} hideClose title="Edit live class" footer={<div className="flex flex-wrap justify-end gap-2">
+      <Button variant="secondary" size="sm" fullWidth={false} onClick={onClose}>Cancel</Button>
+      <Button size="sm" fullWidth={false} onClick={save} disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>
+    </div>}>
       <div className="grid gap-3 sm:grid-cols-2">
         {live && <p className="text-sm text-text/60 sm:col-span-2">This class is live, so only the title, description and duration can change.</p>}
         <div className="block text-sm font-semibold text-text sm:col-span-2">Class
@@ -267,7 +267,7 @@ function AccessCard({ access, onRequestAccess }) {
       {error && <p className="mt-3 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">{error}</p>}
       {access === "pending"
         ? <span className="mt-4 inline-block rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">Waiting for the admin</span>
-        : <div className="mt-4"><Button onClick={ask} disabled={sending}>{sending ? "Sending…" : access === "rejected" ? "Ask again" : "Ask for approval"}</Button></div>}
+        : <div className="mt-4"><Button size="sm" fullWidth={false} onClick={ask} disabled={sending}>{sending ? "Sending…" : access === "rejected" ? "Ask again" : "Ask for approval"}</Button></div>}
     </section>
   );
 }
@@ -326,7 +326,7 @@ export function TeacherLiveClassesView({ upcoming = [], past = [], access = "app
           <textarea value={form.description} onChange={set("description")} maxLength={2000} rows={2} placeholder="What the class covers" className={field} />
         </label>
         {formError && <p className="rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger sm:col-span-2" role="alert">{formError}</p>}
-        <div className="sm:col-span-2"><Button type="submit" disabled={saving}>{saving ? "Scheduling…" : "Schedule class"}</Button></div>
+        <div className="flex justify-end sm:col-span-2"><Button type="submit" size="sm" fullWidth={false} disabled={saving}>{saving ? "Scheduling…" : "Schedule class"}</Button></div>
       </form>}
 
       <div className="mt-6">
@@ -341,7 +341,7 @@ export function TeacherLiveClassesView({ upcoming = [], past = [], access = "app
                     {onUpdate && <button type="button" className={smallButton} onClick={() => setEditing(s)} aria-label={`Edit ${s.title}`}>Edit</button>}
                     {s.status === "scheduled" && onCancel && <button type="button" className={smallButton} onClick={() => ask("cancel", s)} aria-label={`Cancel ${s.title}`}>Cancel</button>}
                     {s.status === "scheduled" && onDelete && <button type="button" className={smallDanger} onClick={() => ask("delete", s)} aria-label={`Delete ${s.title}`}>Delete</button>}
-                    <Button onClick={() => onStart(s)}>{s.status === "live" ? "Rejoin" : "Start class"}</Button></>} />
+                    <Button size="sm" fullWidth={false} onClick={() => onStart(s)}>{s.status === "live" ? "Rejoin" : "Start class"}</Button></>} />
               ))}</ul>
             )}
             <h2 className="mb-3 mt-8 font-semibold text-text">Past classes</h2>
@@ -359,10 +359,10 @@ export function TeacherLiveClassesView({ upcoming = [], past = [], access = "app
       </div>
 
       {editing && <EditClassModal session={editing} onClose={() => setEditing(null)} onSave={(changes) => onUpdate(editing, changes)} />}
-      <Modal open={Boolean(confirm)} onClose={() => !busy && setConfirm(null)} title={confirm ? TEACHER_CONFIRM[confirm.kind].title : ""} footer={<>
-        <Button variant="secondary" onClick={() => setConfirm(null)} disabled={busy}>Keep it</Button>
-        <Button onClick={runConfirm} disabled={busy}>{busy ? "Working…" : confirm ? TEACHER_CONFIRM[confirm.kind].label : ""}</Button>
-      </>}>
+      <Modal open={Boolean(confirm)} onClose={() => !busy && setConfirm(null)} title={confirm ? TEACHER_CONFIRM[confirm.kind].title : ""} footer={<div className="flex flex-wrap justify-end gap-2">
+        <Button variant="secondary" size="sm" fullWidth={false} onClick={() => setConfirm(null)} disabled={busy}>Keep it</Button>
+        <Button size="sm" fullWidth={false} onClick={runConfirm} disabled={busy}>{busy ? "Working…" : confirm ? TEACHER_CONFIRM[confirm.kind].label : ""}</Button>
+      </div>}>
         <p className="text-sm text-text/60">{confirm ? `"${confirm.session.title}": ${TEACHER_CONFIRM[confirm.kind].body}` : ""}</p>
         {actionError && <p className="mt-3 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">{actionError}</p>}
       </Modal>

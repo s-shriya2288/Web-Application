@@ -17,12 +17,13 @@ export default function Button({
   children,
   variant = "primary",
   fullWidth = true,
+  size = "md", // "sm": compact, for dialogs and button rows
   className = "",
   type = "button",
   as: Component = "button",
   ...props
 }) {
-  const base = `inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold transition-all duration-150 ease-out hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:shadow-none disabled:cursor-not-allowed disabled:pointer-events-none disabled:translate-y-0 disabled:shadow-none ${
+  const base = `inline-flex items-center justify-center gap-2 rounded-full ${size === "sm" ? "px-5 py-2" : "px-6 py-3"} text-sm font-semibold transition-all duration-150 ease-out hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:shadow-none disabled:cursor-not-allowed disabled:pointer-events-none disabled:translate-y-0 disabled:shadow-none ${
     fullWidth ? "w-full" : ""
   }`;
 

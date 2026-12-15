@@ -157,13 +157,13 @@ export function DemoMeeting({ role, session, onExit, demoBar, teacherName = TEAC
         notice={notice}
       >
         <Modal open={confirm} onClose={() => setConfirm(false)} title={isHost ? "End the class?" : "Leave the class?"}
-        footer={isHost ? <>
-          <Button variant="secondary" onClick={() => onExit("left")}>Just leave</Button>
-          <Button onClick={() => onExit("ended")}>End for everyone</Button>
-        </> : <>
-          <Button variant="secondary" onClick={() => setConfirm(false)}>Stay</Button>
-          <Button onClick={() => onExit("left")}>Leave</Button>
-        </>}>
+        footer={isHost ? <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" size="sm" fullWidth={false} onClick={() => onExit("left")}>Just leave</Button>
+          <Button size="sm" fullWidth={false} onClick={() => onExit("ended")}>End for everyone</Button>
+        </div> : <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" size="sm" fullWidth={false} onClick={() => setConfirm(false)}>Stay</Button>
+          <Button size="sm" fullWidth={false} onClick={() => onExit("left")}>Leave</Button>
+        </div>}>
         <p className="text-sm text-text/60">{isHost ? "End for everyone removes all students from the class. Just leave keeps it running, and you can rejoin." : "You can rejoin while the class is running."}</p>
       </Modal>
       </MeetingLayout>

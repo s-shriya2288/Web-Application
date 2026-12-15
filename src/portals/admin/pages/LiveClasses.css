@@ -38,7 +38,7 @@
 .ul-lc-pill.is-cancelled { background: #f2f4f7; color: #667085; }
 .ul-lc-pill.is-pending { background: #fef0c7; color: #93370d; }
 .ul-lc-approvebar { background: #fffaeb; border-color: #fedf89; }
-.ul-lc-header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ul-lc-header-btn { flex-shrink: 0; white-space: nowrap; }
 .ul-lc-dot { width: 6px; height: 6px; border-radius: 999px; background: #fff; animation: ul-lc-pulse 1.2s ease-in-out infinite; }
 @keyframes ul-lc-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .ul-lc-dot { animation: none; } }
