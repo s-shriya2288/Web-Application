@@ -5,7 +5,7 @@
     { "source": "/", "destination": "/api/page?__path=/" },
     { "source": "/test-series", "destination": "/api/page?__path=/test-series" },
     { "source": "/test-series/:id", "destination": "/api/page?__path=/test-series/:id" },
-    { "source": "/((?!api/).*)", "destination": "/app.html" }
+    { "source": "/((?!api/|assets/).*)", "destination": "/app.html" }
   ],
   "headers": [
     {

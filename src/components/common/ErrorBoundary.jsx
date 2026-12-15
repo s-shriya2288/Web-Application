@@ -31,7 +31,7 @@ export default class ErrorBoundary extends Component {
   render() {
     const { error } = this.state;
     if (!error) return this.props.children;
-    const chunk = /Loading chunk|dynamically imported module|Importing a module script failed/i.test(String(error?.message));
+    const chunk = /Loading chunk|dynamically imported module|Importing a module script failed|not a valid JavaScript MIME type/i.test(String(error?.message));
     return (
       <div className="ul-error-panel">
         <div className="ul-error-panel__card" role="alert">
