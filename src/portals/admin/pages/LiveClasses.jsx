@@ -1,7 +1,7 @@
 // Admin > Live Classes (its own sidebar section). Every live class on the platform.
 //   /admin/liveclasses            upcoming and live classes, with stats
 //   /admin/liveclasses/live       classes live right now (the page's "Live now" tab)
-//   /admin/liveclasses/past       ended and cancelled classes (the "Past" tab)
+//   /admin/liveclasses/past       ended and cancelled classes (the "Past classes" tab)
 //   /admin/liveclasses/schedule   opens the schedule form
 // (The sidebar has one Live Classes entry; the tabs are on the page.)
 //   /admin/liveclasses/room/:id   join a live class (LiveClassRoom, portal="admin")
@@ -37,7 +37,7 @@ import "./LiveClasses.css";
 const TABS = [
   { key: "upcoming", label: "Upcoming & live" },
   { key: "live", label: "Live now" },
-  { key: "past", label: "Past" },
+  { key: "past", label: "Past classes" },
 ];
 const TAB_PATHS = { upcoming: "/admin/liveclasses", live: "/admin/liveclasses/live", past: "/admin/liveclasses/past" };
 
@@ -151,7 +151,16 @@ const CONFIRM = {
   },
 };
 
-const ACCESS_LABEL = { pending: "Asked for approval", approved: "Approved", rejected: "Not approved", none: "Hasn't asked" };
+const ACCESS_LABEL = { pending: "Asked for approval", approved: "Approved", rejected: "Not approved", removed: "Access removed", none: "Hasn't asked" };
+const ACCESS_PILL = { pending: "is-pending", approved: "is-ended", rejected: "is-cancelled", removed: "is-removed", none: "is-muted" };
+const ACCESS_TABS = [
+  { key: "all", label: "All" },
+  { key: "pending", label: "Waiting" },
+  { key: "approved", label: "Approved" },
+  { key: "rejected", label: "Not approved" },
+  { key: "removed", label: "Access removed" },
+  { key: "none", label: "Haven't asked" },
+];
 
 // Teacher Approvals page (/admin/liveclasses/teachers): approve a teacher once
 // to take live classes, turn a request down, or remove access later.
@@ -159,19 +168,20 @@ export function AdminTeacherApprovalsView({ teachers = [], teacherAccess = [], l
   const [busy, setBusy] = useState("");
   const [actionError, setActionError] = useState("");
   const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
   const [, flash, toastEl] = useToast();
   const statusOf = (id) => teacherAccess.find((a) => a.id === id)?.status ?? "none";
-  const order = { pending: 0, approved: 1, rejected: 2, none: 3 };
+  const order = { pending: 0, approved: 1, rejected: 2, removed: 3, none: 4 };
   const q = search.trim().toLowerCase();
   const rows = [...teachers]
-    .filter((t) => !q || t.name.toLowerCase().includes(q))
+    .filter((t) => (filter === "all" || statusOf(t.id) === filter) && (!q || t.name.toLowerCase().includes(q)))
     .sort((a, b) => order[statusOf(a.id)] - order[statusOf(b.id)] || a.name.localeCompare(b.name));
   const count = (status) => teachers.filter((t) => statusOf(t.id) === status).length;
   async function review(teacher, decision) {
     setBusy(`${teacher.id}:${decision}`); setActionError("");
     try {
       await onReview(teacher, decision);
-      flash(decision === "approve" ? `${teacher.name} can now schedule live classes.` : decision === "remove" ? `${teacher.name} can no longer schedule live classes.` : `${teacher.name}'s request was turned down.`);
+      flash(decision === "approve" ? `${teacher.name} can now schedule live classes.` : decision === "remove" ? `${teacher.name}'s access was removed.` : `${teacher.name}'s request was turned down.`);
     } catch (err) { setActionError(err?.message || "That didn't work. Try again."); } finally { setBusy(""); }
   }
   const button = (t, decision, label, primary) => (
@@ -179,7 +189,7 @@ export function AdminTeacherApprovalsView({ teachers = [], teacherAccess = [], l
       onClick={() => review(t, decision)} aria-label={`${label} ${t.name}`}>{busy === `${t.id}:${decision}` ? "Saving…" : label}</button>
   );
   return (
-    <div>
+    <div className="ul-lc-approvals">
       <div className="ul-edu-header">
         <div>
           <h2 className="ul-edu-header__title">Teacher Approvals</h2>
@@ -187,12 +197,9 @@ export function AdminTeacherApprovalsView({ teachers = [], teacherAccess = [], l
         </div>
       </div>
 
-      <div className="ul-lc-stats">
-        <div className="ul-stat-card ul-lc-stat"><span>Waiting</span><strong>{count("pending")}</strong></div>
-        <div className="ul-stat-card ul-lc-stat"><span>Approved</span><strong>{count("approved")}</strong></div>
-        <div className="ul-stat-card ul-lc-stat"><span>Not approved</span><strong>{count("rejected")}</strong></div>
-        <div className="ul-stat-card ul-lc-stat"><span>Haven't asked</span><strong>{count("none")}</strong></div>
-      </div>
+      {/* Filter by status; each tab shows how many teachers are in it. */}
+      <Tabs value={filter} onChange={setFilter}
+        tabs={ACCESS_TABS.map((t) => ({ ...t, label: `${t.label} (${t.key === "all" ? teachers.length : count(t.key)})` }))} />
 
       <div className="ul-edu-toolbar">
         <label className="ul-edu-search">
@@ -205,7 +212,7 @@ export function AdminTeacherApprovalsView({ teachers = [], teacherAccess = [], l
       <div className="ul-card ul-edu-table-card">
         {loading ? <div className="ul-edu-empty" role="status">Loading teachers…</div>
           : error ? <div className="ul-edu-empty" role="alert">{error} <button type="button" className="ul-btn ul-btn--ghost" onClick={onRetry}>Retry</button></div>
-          : rows.length === 0 ? <div className="ul-edu-empty">{q ? "No teachers match your search." : "No teacher accounts yet."}</div>
+          : rows.length === 0 ? <div className="ul-edu-empty">{q ? "No teachers match your search." : teachers.length ? "No teachers here." : "No teacher accounts yet."}</div>
           : (
             <table className="ul-edu-table">
               <thead><tr><th>Teacher</th><th>Status</th><th aria-label="Actions" /></tr></thead>
@@ -215,11 +222,13 @@ export function AdminTeacherApprovalsView({ teachers = [], teacherAccess = [], l
                   return (
                     <tr key={t.id}>
                       <td><div className="ul-lc-title">{t.name}</div></td>
-                      <td><span className={`ul-lc-pill ${status === "pending" ? "is-pending" : status === "approved" ? "is-ended" : "is-cancelled"}`}>{ACCESS_LABEL[status]}</span></td>
+                      <td><span className={`ul-lc-pill ${ACCESS_PILL[status]}`}>{ACCESS_LABEL[status]}</span></td>
+                      {/* No button for a teacher who hasn't asked: they ask from their Live Class page first. */}
                       <td className="ul-lc-actions">
                         {status === "pending" && <>{button(t, "approve", "Approve", true)}{button(t, "reject", "Reject")}</>}
                         {status === "approved" && button(t, "remove", "Remove access")}
-                        {(status === "rejected" || status === "none") && button(t, "approve", "Approve", true)}
+                        {status === "rejected" && button(t, "approve", "Approve")}
+                        {status === "removed" && button(t, "approve", "Give access again")}
                       </td>
                     </tr>
                   );

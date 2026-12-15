@@ -42,3 +42,10 @@
 .ul-lc-dot { width: 6px; height: 6px; border-radius: 999px; background: #fff; animation: ul-lc-pulse 1.2s ease-in-out infinite; }
 @keyframes ul-lc-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .ul-lc-dot { animation: none; } }
+
+/* Teacher Approvals: a narrow page, so names, status and actions sit close together. */
+.ul-lc-approvals { max-width: 880px; }
+.ul-lc-approvals .ul-edu-table th:first-child { width: 45%; }
+.ul-lc-approvals .ul-edu-table th:nth-child(2) { width: 25%; }
+.ul-lc-pill.is-muted { background: #f2f4f7; color: #667085; }
+.ul-lc-pill.is-removed { background: #fef3f2; color: #b42318; }

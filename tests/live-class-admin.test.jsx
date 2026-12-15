@@ -65,20 +65,37 @@ describe("admin live classes page", () => {
 
   it("approves a teacher once on the Teacher Approvals page", async () => {
     const onReview = vi.fn().mockResolvedValue();
-    render(<AdminTeacherApprovalsView teachers={[{ id: "t1", name: "Ms. Priya Sharma" }, { id: "t2", name: "Mr. Arjun Verma" }, { id: "t3", name: "Ms. Neha Rao" }]} onReview={onReview}
-      teacherAccess={[{ id: "t2", name: "Mr. Arjun Verma", status: "pending" }, { id: "t1", name: "Ms. Priya Sharma", status: "approved" }]} />);
+    render(<AdminTeacherApprovalsView teachers={[{ id: "t1", name: "Ms. Priya Sharma" }, { id: "t2", name: "Mr. Arjun Verma" }, { id: "t3", name: "Ms. Neha Rao" }, { id: "t4", name: "Mr. Dev Joshi" }]} onReview={onReview}
+      teacherAccess={[{ id: "t2", status: "pending" }, { id: "t1", status: "approved" }, { id: "t4", status: "removed" }]} />);
     expect(screen.getByRole("heading", { name: "Teacher Approvals" })).toBeInTheDocument();
-    const rows = screen.getAllByRole("row").slice(1).map((r) => r.textContent);
-    expect(rows[0]).toContain("Mr. Arjun Verma"); // waiting first
-    expect(screen.getByText("Asked for approval")).toBeInTheDocument();
-    expect(screen.getByText("Hasn't asked")).toBeInTheDocument();
+    expect(screen.getAllByRole("row").slice(1)[0].textContent).toContain("Mr. Arjun Verma"); // waiting first
+    expect(screen.getByRole("tab", { name: "Waiting (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Access removed (1)" })).toBeInTheDocument();
+    // A teacher who hasn't asked has no button: they ask first.
+    const neha = screen.getByText("Ms. Neha Rao").closest("tr");
+    expect(within(neha).getByText("Hasn't asked")).toBeInTheDocument();
+    expect(within(neha).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(screen.getByText("Mr. Dev Joshi").closest("tr")).getByText("Access removed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Give access again Mr. Dev Joshi" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove access Ms. Priya Sharma" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Approve Mr. Arjun Verma" }));
     await waitFor(() => expect(onReview).toHaveBeenCalledWith({ id: "t2", name: "Mr. Arjun Verma" }, "approve"));
     expect(await screen.findByText("Mr. Arjun Verma can now schedule live classes.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Waiting (1)" }));
+    expect(screen.getAllByRole("row")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("tab", { name: "All (4)" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Search teachers" }), { target: { value: "neha" } });
     expect(screen.getAllByRole("row")).toHaveLength(2);
   });
+
+  it("removing access shows Access removed, and the teacher can ask again", () => {
+    const db = seed();
+    run(db, "review_teacher", { portal: "admin", user_id: "demo-t1", decision: "remove" });
+    expect(run(db, "list", { portal: "admin" }).teacher_access.find((a) => a.id === "demo-t1").status).toBe("removed");
+    expect(run(db, "list", { portal: "teacher" }).access).toBe("removed");
+    expect(run(db, "request_access", { portal: "teacher" }).access).toBe("pending");
+  });
+
 
   it("shows which class each live class is for", () => {
     render(<AdminLiveClassesView {...props()} upcoming={[row("s9", "Fractions", "scheduled", { grade: "Class 8" }), row("s10", "Old one", "scheduled", { grade: null })]} />);
@@ -183,7 +200,7 @@ describe("admin live classes page", () => {
 
   it("lists past classes and filters by search", () => {
     render(<AdminLiveClassesView {...props()} />);
-    fireEvent.click(screen.getByRole("tab", { name: "Past" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Past classes" }));
     expect(screen.getByText("Polynomials")).toBeInTheDocument();
     expect(screen.getByText("Cancelled", { selector: ".ul-lc-pill" })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Search live classes"), { target: { value: "moved" } });
@@ -245,9 +262,9 @@ describe("admin live classes page", () => {
     expect(screen.queryByRole("button", { name: "Start Light" })).not.toBeInTheDocument(); // someone else's class
   });
 
-  it("has Upcoming & live, Live now and Past tabs, no All", () => {
+  it("has Upcoming & live, Live now and Past classes tabs, no All", () => {
     render(<AdminLiveClassesView {...props()} />);
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Upcoming & live", "Live now", "Past"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Upcoming & live", "Live now", "Past classes"]);
   });
 
   it("shows the error with a retry", () => {

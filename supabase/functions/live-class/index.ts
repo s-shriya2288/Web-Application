@@ -20,7 +20,8 @@
 //             themselves (no educator_id, or their own id), then starts it like
 //             a teacher. Classes an admin schedules need no teacher approval.
 //   request_access {}   teacher: asks the admin, once, to take live classes
-//             (status 'pending'). access: 'none' | 'pending' | 'approved' | 'rejected'.
+//             (status 'pending'). access: 'none' | 'pending' | 'approved' | 'rejected' | 'removed'
+//             ('removed': the admin took back an approval; stored as 'rejected' + access_removed_at).
 //   review_teacher { user_id, decision: 'approve' | 'reject' | 'remove' }   admin only.
 //             The admin list returns `teacher_access` (requests and approved teachers).
 //   update    { session_id, title?, description?, scheduled_start?, duration_minutes?, grade?, educator_id? }
@@ -122,9 +123,13 @@ Deno.serve(async (req) => {
 
     // Whether the admin has let this teacher schedule live classes themselves.
     async function accessOf(id: string) {
-      const { data, error } = await admin.from("live_class_teachers").select("status").eq("user_id", id).maybeSingle();
+      const { data, error } = await admin.from("live_class_teachers").select("status, access_removed_at").eq("user_id", id).maybeSingle();
       if (error) throw new Error(error.message);
-      return (data?.status as string | undefined) ?? "none";
+      return data ? accessStatus(data) : "none";
+    }
+    // 'rejected' plus access_removed_at means the admin removed an approval.
+    function accessStatus(row: { status: unknown; access_removed_at?: unknown }) {
+      return row.status === "rejected" && row.access_removed_at ? "removed" : String(row.status);
     }
 
     // Teacher accounts Educator Management would list (deleted ones left out).
@@ -161,7 +166,7 @@ Deno.serve(async (req) => {
           admin.from("live_sessions").select(SESSION_COLUMNS).order("scheduled_start", { ascending: false }).limit(300),
           activeTeachers(),
           names([user.id]),
-          admin.from("live_class_teachers").select("user_id, status, requested_at, reviewed_at").order("requested_at").limit(1000),
+          admin.from("live_class_teachers").select("user_id, status, access_removed_at, requested_at, reviewed_at").order("requested_at").limit(1000),
         ]);
         if (error) throw new Error(error.message);
         const list = sessions ?? [];
@@ -189,7 +194,7 @@ Deno.serve(async (req) => {
           // Teachers who asked to take live classes, and the ones already allowed.
           teacher_access: (access ?? []).filter((a) => teachers.some((t) => t.id === a.user_id)).map((a) => ({
             id: a.user_id, name: teachers.find((t) => t.id === a.user_id)?.name ?? "Teacher",
-            status: a.status, requested_at: a.requested_at, reviewed_at: a.reviewed_at,
+            status: accessStatus(a), requested_at: a.requested_at, reviewed_at: a.reviewed_at,
           })),
           upcoming: rows.filter((s) => ["scheduled", "live"].includes(String(s.status))).reverse(),
           past: rows.filter((s) => !["scheduled", "live"].includes(String(s.status))),
@@ -360,7 +365,7 @@ Deno.serve(async (req) => {
       if (current === "approved" || current === "pending") return json({ access: current });
       const now = new Date().toISOString();
       const { error } = await admin.from("live_class_teachers").upsert({
-        user_id: user.id, status: "pending", requested_at: now, reviewed_at: null, reviewed_by: null, updated_at: now,
+        user_id: user.id, status: "pending", requested_at: now, reviewed_at: null, reviewed_by: null, access_removed_at: null, updated_at: now,
       }, { onConflict: "user_id" });
       if (error) throw new Error(error.message);
       return json({ access: "pending" });
@@ -376,9 +381,10 @@ Deno.serve(async (req) => {
       const now = new Date().toISOString();
       const { error } = await admin.from("live_class_teachers").upsert({
         user_id: teacherId, status, reviewed_at: now, reviewed_by: user.id, updated_at: now,
+        access_removed_at: decision === "remove" ? now : null,
       }, { onConflict: "user_id" });
       if (error) throw new Error(error.message);
-      return json({ ok: true, access: status });
+      return json({ ok: true, access: decision === "remove" ? "removed" : status });
     }
 
     if (action === "delete") {

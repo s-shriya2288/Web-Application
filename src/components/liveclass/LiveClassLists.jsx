@@ -247,7 +247,7 @@ const smallDanger = "rounded-xl border border-danger/30 px-3 py-2 text-sm font-s
 // Teacher: schedule a class for a class (picked or typed), start, edit, cancel or
 // delete it, see past classes.
 // Shown instead of the schedule form until the admin has approved the teacher
-// (once). access: "none" | "pending" | "rejected".
+// (once). access: "none" | "pending" | "rejected" | "removed".
 function AccessCard({ access, onRequestAccess }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -259,6 +259,7 @@ function AccessCard({ access, onRequestAccess }) {
     none: { title: "Ask the admin to take live classes", body: "Before you schedule your first live class, an admin approves you once. After that you can schedule classes yourself." },
     pending: { title: "Request sent", body: "The admin will approve you to take live classes. Once approved, you can schedule classes here. Classes the admin schedules for you still show below." },
     rejected: { title: "Not approved yet", body: "The admin hasn't allowed you to schedule live classes. You can ask again, or contact the admin." },
+    removed: { title: "Your access was removed", body: "The admin removed your access to schedule live classes. You can ask again, or contact the admin." },
   }[access] || { title: "", body: "" };
   return (
     <section className="mt-6 rounded-2xl bg-white p-5 shadow-sm" aria-label="Live class access">
@@ -267,7 +268,7 @@ function AccessCard({ access, onRequestAccess }) {
       {error && <p className="mt-3 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">{error}</p>}
       {access === "pending"
         ? <span className="mt-4 inline-block rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">Waiting for the admin</span>
-        : <div className="mt-4"><Button size="sm" fullWidth={false} onClick={ask} disabled={sending}>{sending ? "Sending…" : access === "rejected" ? "Ask again" : "Ask for approval"}</Button></div>}
+        : <div className="mt-4"><Button size="sm" fullWidth={false} onClick={ask} disabled={sending}>{sending ? "Sending…" : access === "rejected" || access === "removed" ? "Ask again" : "Ask for approval"}</Button></div>}
     </section>
   );
 }
@@ -306,7 +307,7 @@ export function TeacherLiveClassesView({ upcoming = [], past = [], access = "app
       <h1 className="font-display text-2xl font-bold text-text">Live classes</h1>
       <p className="mt-1 text-sm text-text/55">Schedule a lecture for a class (Class 1 to 12, Pre-K, College, or type your own). Students of that class see it under Upcoming, then watch live and chat.</p>
 
-      {!loading && !error && ["none", "pending", "rejected"].includes(access) && <AccessCard access={access} onRequestAccess={onRequestAccess} />}
+      {!loading && !error && ["none", "pending", "rejected", "removed"].includes(access) && <AccessCard access={access} onRequestAccess={onRequestAccess} />}
       {access === "approved" && <form onSubmit={submit} className="mt-6 grid gap-3 rounded-2xl bg-white p-5 shadow-sm sm:grid-cols-2" noValidate>
         <h2 className="font-semibold text-text sm:col-span-2">Schedule a class</h2>
         <div className="block text-sm font-semibold text-text">Class
