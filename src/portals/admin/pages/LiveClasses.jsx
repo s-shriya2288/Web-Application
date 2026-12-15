@@ -41,11 +41,6 @@ const TABS = [
 ];
 const TAB_PATHS = { upcoming: "/admin/liveclasses", live: "/admin/liveclasses/live", past: "/admin/liveclasses/past" };
 
-const dateTime = (value) => {
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
-};
-
 function StatusPill({ session, now }) {
   if (session.status === "live") return <span className="ul-lc-pill is-live"><span className="ul-lc-dot" />Live now</span>;
   if (session.status === "scheduled") return <span className="ul-lc-pill is-scheduled">{whenLabel(session, now)}</span>;
@@ -339,13 +334,12 @@ export function AdminLiveClassesView({
           : rows.length === 0 ? <div className="ul-edu-empty">{emptyText}</div>
           : (
             <table className="ul-edu-table">
-              <thead><tr><th>Class</th><th>Teacher</th><th>When</th><th>Duration</th><th>Status</th><th>Students</th><th aria-label="Actions" /></tr></thead>
+              <thead><tr><th>Class</th><th>Teacher</th><th>Duration</th><th>Status</th><th>Students</th><th aria-label="Actions" /></tr></thead>
               <tbody>
                 {rows.map((s) => (
                   <tr key={s.id}>
                     <td><div className="ul-lc-title">{s.title}</div><div className="ul-lc-sub">{classLabel(s)}</div></td>
                     <td>{s.educator_name || "—"}</td>
-                    <td>{dateTime(s.actual_start || s.scheduled_start)}</td>
                     <td>{durationMinutes(s)} min</td>
                     <td><StatusPill session={s} now={now} /></td>
                     <td>{s.status === "scheduled" || s.status === "cancelled" ? "—" : s.attendee_count ?? 0}</td>
