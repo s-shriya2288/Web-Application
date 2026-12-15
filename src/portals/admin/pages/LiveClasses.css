@@ -45,6 +45,8 @@
 
 /* Teacher Approvals: a narrow page, so names, status and actions sit close together. */
 .ul-lc-approvals { max-width: 880px; }
+.ul-lc-approvals .ul-edu-table { min-width: 0; } /* the shared table is 1100px wide at least */
+.ul-lc-approvals .ul-edu-table-card { overflow-x: auto; }
 .ul-lc-approvals .ul-edu-table th:first-child { width: 45%; }
 .ul-lc-approvals .ul-edu-table th:nth-child(2) { width: 25%; }
 .ul-lc-pill.is-muted { background: #f2f4f7; color: #667085; }
