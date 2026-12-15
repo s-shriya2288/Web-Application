@@ -68,6 +68,7 @@ describe("admin live classes page", () => {
     render(<AdminTeacherApprovalsView teachers={[{ id: "t1", name: "Ms. Priya Sharma" }, { id: "t2", name: "Mr. Arjun Verma" }, { id: "t3", name: "Ms. Neha Rao" }, { id: "t4", name: "Mr. Dev Joshi" }]} onReview={onReview}
       teacherAccess={[{ id: "t2", status: "pending" }, { id: "t1", status: "approved" }, { id: "t4", status: "removed" }]} />);
     expect(screen.getByRole("heading", { name: "Teacher Approvals" })).toBeInTheDocument();
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Teacher", "Status", "Asked on", "Last updated", ""]);
     expect(screen.getAllByRole("row").slice(1)[0].textContent).toContain("Mr. Arjun Verma"); // waiting first
     expect(screen.getByRole("tab", { name: "Waiting (1)" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Access removed (1)" })).toBeInTheDocument();

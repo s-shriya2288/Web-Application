@@ -148,6 +148,10 @@ const CONFIRM = {
 
 const ACCESS_LABEL = { pending: "Asked for approval", approved: "Approved", rejected: "Not approved", removed: "Access removed", none: "Hasn't asked" };
 const ACCESS_PILL = { pending: "is-pending", approved: "is-ended", rejected: "is-cancelled", removed: "is-removed", none: "is-muted" };
+const shortDate = (value) => {
+  const d = value ? new Date(value) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : "—";
+};
 const ACCESS_TABS = [
   { key: "all", label: "All" },
   { key: "pending", label: "Waiting" },
@@ -165,7 +169,8 @@ export function AdminTeacherApprovalsView({ teachers = [], teacherAccess = [], l
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [, flash, toastEl] = useToast();
-  const statusOf = (id) => teacherAccess.find((a) => a.id === id)?.status ?? "none";
+  const accessOf = (id) => teacherAccess.find((a) => a.id === id);
+  const statusOf = (id) => accessOf(id)?.status ?? "none";
   const order = { pending: 0, approved: 1, rejected: 2, removed: 3, none: 4 };
   const q = search.trim().toLowerCase();
   const rows = [...teachers]
@@ -210,7 +215,7 @@ export function AdminTeacherApprovalsView({ teachers = [], teacherAccess = [], l
           : rows.length === 0 ? <div className="ul-edu-empty">{q ? "No teachers match your search." : teachers.length ? "No teachers here." : "No teacher accounts yet."}</div>
           : (
             <table className="ul-edu-table">
-              <thead><tr><th>Teacher</th><th>Status</th><th aria-label="Actions" /></tr></thead>
+              <thead><tr><th>Teacher</th><th>Status</th><th>Asked on</th><th>Last updated</th><th aria-label="Actions" /></tr></thead>
               <tbody>
                 {rows.map((t) => {
                   const status = statusOf(t.id);
@@ -218,6 +223,8 @@ export function AdminTeacherApprovalsView({ teachers = [], teacherAccess = [], l
                     <tr key={t.id}>
                       <td><div className="ul-lc-title">{t.name}</div></td>
                       <td><span className={`ul-lc-pill ${ACCESS_PILL[status]}`}>{ACCESS_LABEL[status]}</span></td>
+                      <td>{shortDate(accessOf(t.id)?.requested_at)}</td>
+                      <td>{shortDate(accessOf(t.id)?.reviewed_at)}</td>
                       {/* No button for a teacher who hasn't asked: they ask from their Live Class page first. */}
                       <td className="ul-lc-actions">
                         {status === "pending" && <>{button(t, "approve", "Approve", true)}{button(t, "reject", "Reject")}</>}
