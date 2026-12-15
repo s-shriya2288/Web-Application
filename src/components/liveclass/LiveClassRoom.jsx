@@ -114,12 +114,12 @@ function Setup({ portal, sessionId, initialCode, user, onJoined, ownClass = fals
           <label className="block">
             <span className="text-sm font-semibold text-text">Your name</span>
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoComplete="name"
-              className="mt-1.5 w-full rounded-xl border border-text/15 px-4 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/30" />
+              className="mt-1.5 w-full rounded-xl border border-text/15 px-4 py-2.5 text-sm outline-none focus:border-(--lp-blue-deep) focus:ring-2 focus:ring-(--lp-blue-deep)/25" />
           </label>
           {!sessionId && <label className="block">
             <span className="text-sm font-semibold text-text">Room code</span>
             <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="abc-defg-hij" spellCheck={false} autoCapitalize="none"
-              className="mt-1.5 w-full rounded-xl border border-text/15 px-4 py-2.5 font-mono text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/30" />
+              className="mt-1.5 w-full rounded-xl border border-text/15 px-4 py-2.5 font-mono text-sm outline-none focus:border-(--lp-blue-deep) focus:ring-2 focus:ring-(--lp-blue-deep)/25" />
             <span className="mt-1 block text-xs text-text/50">
               {isTeacher ? "Use the room's teacher (host) code from the 100ms dashboard." : "Your teacher shares this code."}
             </span>
@@ -127,7 +127,7 @@ function Setup({ portal, sessionId, initialCode, user, onJoined, ownClass = fals
           {error && <p className="rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">{error}</p>}
           <Button type="submit" disabled={joining}>{joining ? "Joining…" : isTeacher ? "Start class" : isAdmin ? "Join as admin" : "Join class"}</Button>
           {isTeacher && <p className="text-center text-xs text-text/45">Your browser will ask to use your camera and microphone.</p>}
-          <p className="text-center text-xs"><Link to={listPathFor(portal)} className="font-semibold text-primary">Back to live classes</Link></p>
+          <p className="text-center text-xs"><Link to={listPathFor(portal)} className="font-semibold text-(--lp-blue-deep) hover:text-(--lp-ink)">Back to live classes</Link></p>
         </form>
       </div>
       <NotEligibleModal open={Boolean(notEligible)} message={notEligible} onClose={() => setNotEligible("")}
@@ -301,7 +301,7 @@ function Ended({ portal, outcome, onRejoin }) {
   const [title, body] = messages[outcome?.reason] || messages.left;
   return (
     <div className="mx-auto max-w-xl px-4 py-16 text-center sm:px-6">
-      <div className="rounded-2xl bg-white p-8 shadow-sm ring-1 ring-text/10">
+      <div className="rounded-2xl bg-white p-8 ring-1 ring-(--lp-line) shadow-[0_1px_2px_rgb(15_17_21/0.04)]">
         <h1 className="font-display text-2xl font-semibold tracking-tight text-(--lp-ink)">{title}</h1>
         <p className="mt-2 text-sm text-text/60">{outcome?.message || body}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">

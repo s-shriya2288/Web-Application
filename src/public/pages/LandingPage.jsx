@@ -30,7 +30,6 @@ import ClassFinder from "../components/landing/ClassFinder";
 import TestJourney from "../components/landing/TestJourney";
 import ExamCountdownBanner from "../components/landing/ExamCountdownBanner";
 import TestSeriesShowcase from "../components/landing/TestSeriesShowcase";
-import EducatorsCarousel from "../components/landing/EducatorsCarousel";
 import FoundersSection from "../components/landing/FoundersSection";
 import FaqSection from "../components/landing/FaqSection";
 import { Reveal, PillButton, SectionHead } from "../components/landing/LandingUI";
@@ -198,8 +197,9 @@ export default function LandingPage() {
           ../components/landing/FeaturedSeries.jsx — re-add <FeaturedSeries />
           here to show it again). */}
 
-      {/* ───────────── BUILT BY EXPERT EDUCATORS (carousel) ───────────── */}
-      <EducatorsCarousel />
+      {/* Educators carousel hidden for now (component kept in
+          ../components/landing/EducatorsCarousel.jsx — re-add <EducatorsCarousel />
+          here, and the "Educators" link in layouts/PublicLayout.jsx, to show it again). */}
 
       {/* ──────────────────────── TESTIMONIALS ───────────────────────── */}
       <section id="testimonials" className="scroll-mt-24 bg-(--lp-blue-tint) py-16 md:py-28">

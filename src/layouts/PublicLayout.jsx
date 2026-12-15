@@ -30,7 +30,6 @@ const NAV_LINKS = [
   { href: "#platform", label: "Features" },
   { href: "#how-it-works", label: "How It Works" },
   { href: "#courses", label: "Test Series" },
-  { href: "#educators", label: "Educators" },
   { href: "#faq", label: "FAQ" },
 ];
 

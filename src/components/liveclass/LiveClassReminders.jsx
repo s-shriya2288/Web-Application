@@ -18,10 +18,10 @@ export function LiveClassRemindersView({ upcoming, onJoin, onOpenAll, now = new 
     <section aria-label="Live class reminders" className="rounded-3xl bg-white p-4 shadow-[0_18px_40px_-28px_rgba(15,17,21,0.35)] ring-1 ring-(--lp-line) sm:p-5">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-(--lp-ink)">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary"><VideoIcon className="h-4 w-4" /></span>
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-(--lp-blue-soft) text-(--lp-blue-deep)"><VideoIcon className="h-4 w-4" /></span>
           Live classes
         </h2>
-        <button type="button" onClick={onOpenAll} className="text-sm font-semibold text-primary">See all</button>
+        <button type="button" onClick={onOpenAll} className="text-sm font-semibold text-(--lp-blue-deep) hover:text-(--lp-ink)">See all</button>
       </div>
       <ul className="space-y-2">
         {items.map((s) => {
@@ -41,7 +41,7 @@ export function LiveClassRemindersView({ upcoming, onJoin, onOpenAll, now = new 
                     <button type="button" onClick={() => onJoin(s)} className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-(--lp-ink)">Join now</button>
                   </>
                 ) : (
-                  <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-primary">{whenLabel(s, now)}</span>
+                  <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-(--lp-blue-deep)">{whenLabel(s, now)}</span>
                 )}
               </div>
             </li>
