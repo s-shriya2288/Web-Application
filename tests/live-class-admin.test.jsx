@@ -70,19 +70,18 @@ describe("admin live classes page", () => {
     expect(screen.getByRole("heading", { name: "Teacher Approvals" })).toBeInTheDocument();
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Teacher", "Status", "Asked on", "Last updated", ""]);
     expect(screen.getAllByRole("row").slice(1)[0].textContent).toContain("Mr. Arjun Verma"); // waiting first
-    expect(screen.getByRole("tab", { name: "Waiting (1)" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Access removed (1)" })).toBeInTheDocument();
+    expect(screen.getAllByRole("tab").map((x) => x.textContent)).toEqual(["All (4)", "Approved (1)", "Not approved (0)", "Haven't asked (1)"]);
     // A teacher who hasn't asked has no button: they ask first.
     const neha = screen.getByText("Ms. Neha Rao").closest("tr");
     expect(within(neha).getByText("Hasn't asked")).toBeInTheDocument();
     expect(within(neha).queryByRole("button")).not.toBeInTheDocument();
     expect(within(screen.getByText("Mr. Dev Joshi").closest("tr")).getByText("Access removed")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Give access again Mr. Dev Joshi" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Re-approve Mr. Dev Joshi" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove access Ms. Priya Sharma" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Approve Mr. Arjun Verma" }));
     await waitFor(() => expect(onReview).toHaveBeenCalledWith({ id: "t2", name: "Mr. Arjun Verma" }, "approve"));
     expect(await screen.findByText("Mr. Arjun Verma can now schedule live classes.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Waiting (1)" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Approved (1)" }));
     expect(screen.getAllByRole("row")).toHaveLength(2);
     fireEvent.click(screen.getByRole("tab", { name: "All (4)" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Search teachers" }), { target: { value: "neha" } });
