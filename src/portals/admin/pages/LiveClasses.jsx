@@ -153,11 +153,11 @@ const shortDate = (value) => {
   return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : "—";
 };
 const ACCESS_TABS = [
+  // Waiting teachers are listed first under All (and bannered on the overview);
+  // removed ones show "Access removed" in the Status column.
   { key: "all", label: "All" },
-  { key: "pending", label: "Waiting" },
   { key: "approved", label: "Approved" },
   { key: "rejected", label: "Not approved" },
-  { key: "removed", label: "Access removed" },
   { key: "none", label: "Haven't asked" },
 ];
 
@@ -230,7 +230,7 @@ export function AdminTeacherApprovalsView({ teachers = [], teacherAccess = [], l
                         {status === "pending" && <>{button(t, "approve", "Approve", true)}{button(t, "reject", "Reject")}</>}
                         {status === "approved" && button(t, "remove", "Remove access")}
                         {status === "rejected" && button(t, "approve", "Approve")}
-                        {status === "removed" && button(t, "approve", "Give access again")}
+                        {status === "removed" && button(t, "approve", "Re-approve", true)}
                       </td>
                     </tr>
                   );
