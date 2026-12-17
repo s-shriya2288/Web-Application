@@ -3840,7 +3840,7 @@ about 60 s to fail a UPI collect, longer than PaymentReturn's ~30 s polling, so 
 webhook or a later verify updates it. Still untested end to end: enrolment, webhook, coupons, auto refunds (need the
 approved push and deploy).
 
-- Migration `20261217090000_admin_payments_cashfree.sql` (needs the 20261206 payments core, also not applied):
+- Migration `20261217090000_admin_payments_cashfree.sql` (needs the 20261206 payments core, which is live):
   table `adm_series_prices` (ours; FK to test_series ON DELETE CASCADE, covered by the unique index; RLS on, no
   policies, no browser grants); columns `payments.country_code`, `refund_requests.refund_category`, `auto_approved`,
   `keep_access`, `outside_payment`, `gateway_payment_id` (our tables); settings `pay_default_country`,
@@ -3878,10 +3878,15 @@ approved push and deploy).
 - Duplicate-payment and double-charge refunds keep access; gateway-error and wrong-enrolment refunds end it.
 
 **Open**
-- Cashfree sandbox account and test keys (the user signs in and sets them; nothing tested against Cashfree yet).
-- With approval: push `20261130100000`, the four 20261206 payment migrations and `20261217090000`; run
-  `scripts/admin_payments_cron.sql`; deploy `cashfree-checkout`, `payment-webhook`, `process-refund`; set the secrets;
-  add the webhook URL `https://<project>.supabase.co/functions/v1/payment-webhook` in Cashfree (Developers > Webhooks).
+- Correction (17 Dec, `migration list --remote`): `20261130100000` and the four 20261206 payment migrations are
+  ALREADY live. Pending: `20261215090000`, `20261216090000` (live classes, on master) and `20261217090000`; one
+  `db push` applies all three. No payment functions or `CASHFREE_*` secrets are deployed yet.
+- Full sandbox test steps, approvals and test data: `docs/CASHFREE_SANDBOX_TEST.md`.
+- With approval: `db push`; deploy `cashfree-checkout`, `payment-webhook`, `process-refund`;
+  `secrets set --env-file supabase/functions/.env`; webhook URL in Cashfree for refund events. Cron
+  (`scripts/admin_payments_cron.sql`) only needed for expiring stale orders.
+- `adm_pay_quote` doesn't check that a series is published: an unpublished paid series can be bought from its
+  direct checkout URL (6 Dec code). Useful for testing with a draft series; decide whether to block it before live.
 - Sandbox test plan from the decisions PDF: success, failure, abandoned checkout, retry, coupons, access, refunds,
   reconciliation; review with Deepak before live mode. A real purchase and refund only after explicit approval.
 - `vercel.json` report-only CSP doesn't list `sdk.cashfree.com` (script-src / connect-src) or Cashfree in
