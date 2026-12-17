@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-BVQXJMCF.js";var t=e();function n({label:e=`Coming soon`,className:n=``}){return(0,t.jsx)(`span`,{className:`ul-status-badge is-pending ul-coming-soon ${n}`.trim(),children:e})}export{n as t};

@@ -1,0 +1,1 @@
+import{t as e}from"./NotificationsPanel-CxCGv-BM.js";import{t}from"./jsx-runtime-BVQXJMCF.js";var n=t();function r(){return(0,n.jsx)(`div`,{className:`ul-notif-page`,children:(0,n.jsx)(e,{variant:`page`})})}export{r as default};
