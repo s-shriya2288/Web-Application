@@ -126,8 +126,16 @@ describe("SEC-02 security headers (vercel.json)", () => {
       { source: "/", destination: "/api/page?__path=/" },
       { source: "/test-series", destination: "/api/page?__path=/test-series" },
       { source: "/test-series/:id", destination: "/api/page?__path=/test-series/:id" },
-      { source: "/((?!api/).*)", destination: "/app.html" },
+      { source: "/((?!api/|assets/).*)", destination: "/app.html" },
     ]);
+  });
+  it("the SPA catch-all never rewrites /api/ or /assets/ (a missing chunk must 404, not return app.html), but still serves app routes", () => {
+    const spa = cfg.rewrites.at(-1);
+    const re = new RegExp(`^${spa.source}$`);
+    for (const p of ["/api/auth", "/api/sb/rest/v1/x", "/api/page", "/assets/index-abc123.js", "/assets/Dashboard-abc123.css"]) expect(re.test(p)).toBe(false);
+    for (const p of ["/admin", "/admin/login", "/student/dashboard", "/teacher/courses", "/regionalhead", "/login", "/some/deep/spa/route"]) expect(re.test(p)).toBe(true);
+    // the exclusion is anchored to the path segment, so a route that merely starts with the letters is still an app route
+    for (const p of ["/assetsfoo", "/apiary"]) expect(re.test(p)).toBe(true);
   });
 });
 

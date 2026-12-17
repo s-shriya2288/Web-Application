@@ -68,7 +68,7 @@ describe("index.html, robots and headers (WEB-01, WEB-02, BUG-01, BUG-02)", () =
     const re = new RegExp(`^${rule.source.replace(/\(\/\.\*\)\?/, "(/.*)?")}$`);
     for (const p of ["/admin", "/admin/login", "/teacher/dashboard", "/student/test-series"]) expect(re.test(p)).toBe(true);
     expect(re.test("/test-series")).toBe(false);
-    expect(cfg.rewrites.at(-1)).toEqual({ source: "/((?!api/).*)", destination: "/app.html" });
+    expect(cfg.rewrites.at(-1)).toEqual({ source: "/((?!api/|assets/).*)", destination: "/app.html" });
     expect(cfg.headers.find((h) => h.source === "/api/(.*)").headers[0]).toEqual({ key: "X-Robots-Tag", value: "noindex, nofollow" });
   });
 });
