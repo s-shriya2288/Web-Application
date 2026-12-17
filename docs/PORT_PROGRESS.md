@@ -3831,7 +3831,10 @@ reports; unknown payment methods are stored as `other`.
 ## Payments on Cashfree (2026-12-17, local only)
 
 Gateway: Cashfree (lead's WhatsApp, 17 Dec; the decisions PDF said Razorpay). Branch `cashfree-test-series-payments`
-from `upstream/master` 98f1581. **Not pushed, migration NOT applied, functions NOT deployed.** Contract: `docs/PAYMENTS_CORE_CONTRACT.md` section 9.
+from `upstream/master` 98f1581. **Not pushed to git.** Applied 17 Dec with the user's `approved:`: `db push` (20261215090000, 20261216090000,
+20261217090000; remote now up to date), `functions deploy cashfree-checkout payment-webhook process-refund` (ACTIVE,
+webhook verify_jwt off; unsigned or logged-out calls get 401), `secrets set --env-file supabase/functions/.env`
+(CASHFREE_CLIENT_ID / CASHFREE_CLIENT_SECRET / CASHFREE_ENV=sandbox). Contract: `docs/PAYMENTS_CORE_CONTRACT.md` section 9.
 Cashfree sandbox (17 Dec, adapter only, no Supabase): `node scripts/cashfree-sandbox-smoke.mjs` with test keys in the
 git-ignored `supabase/functions/.env` passed 12 of 12: order with cc,dc,upi,nb; UPI success read back as paid, 100
 paise, method upi; UPI failure read back as failed with the order still ACTIVE (retry); abandoned order with no
@@ -3882,9 +3885,9 @@ approved push and deploy).
   ALREADY live. Pending: `20261215090000`, `20261216090000` (live classes, on master) and `20261217090000`; one
   `db push` applies all three. No payment functions or `CASHFREE_*` secrets are deployed yet.
 - Full sandbox test steps, approvals and test data: `docs/CASHFREE_SANDBOX_TEST.md`.
-- With approval: `db push`; deploy `cashfree-checkout`, `payment-webhook`, `process-refund`;
-  `secrets set --env-file supabase/functions/.env`; webhook URL in Cashfree for refund events. Cron
-  (`scripts/admin_payments_cron.sql`) only needed for expiring stale orders.
+- Done 17 Dec (see top of this section). Left: webhook URL in the Cashfree dashboard for refund events; cron
+  (`scripts/admin_payments_cron.sql`, needs approval) only for expiring stale orders; the 9 tests in
+  `docs/CASHFREE_SANDBOX_TEST.md`.
 - `adm_pay_quote` doesn't check that a series is published: an unpublished paid series can be bought from its
   direct checkout URL (6 Dec code). Useful for testing with a draft series; decide whether to block it before live.
 - Sandbox test plan from the decisions PDF: success, failure, abandoned checkout, retry, coupons, access, refunds,
