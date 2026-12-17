@@ -191,7 +191,7 @@ export default function PaymentResult() {
                 Change Payment Method
               </Button>
               <a
-                href="mailto:support@universallearning.app"
+                href="mailto:universallearning608@gmail.com"
                 className="flex items-center justify-center gap-2 rounded-full border border-primary bg-bg px-6 py-3 text-sm font-semibold text-primary transition-colors duration-150 hover:bg-primary/5"
               >
                 <MailIcon className="h-4 w-4" /> Contact Support

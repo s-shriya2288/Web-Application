@@ -90,7 +90,7 @@ export default function LegalPageLayout({ title, lastUpdated, sections, backLabe
         </div>
 
         <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-(--lp-ink) px-6 py-5 text-white">
-          <p className="text-sm text-white/70">Questions about this page? Reach us at <a className="font-semibold text-(--lp-yellow) hover:underline" href="mailto:support@universallearning.app">support@universallearning.app</a></p>
+          <p className="text-sm text-white/70">Questions about this page? Reach us at <a className="font-semibold text-(--lp-yellow) hover:underline" href="mailto:universallearning608@gmail.com">universallearning608@gmail.com</a></p>
           <div className="flex items-center gap-3">
             <Link to="/" className="text-sm font-semibold text-white/80 hover:text-white">Home</Link>
             <Button variant="secondary" fullWidth={false} className="border-white/0 bg-(--lp-yellow) px-7 text-(--lp-ink) hover:bg-(--lp-yellow)/90" onClick={() => navigate(-1)}>
