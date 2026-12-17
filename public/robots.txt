@@ -8,3 +8,5 @@ Disallow: /regionalhead
 Disallow: /auth/
 Disallow: /reset-password
 Allow: /
+
+Sitemap: https://universallearningplatform.com/sitemap.xml
