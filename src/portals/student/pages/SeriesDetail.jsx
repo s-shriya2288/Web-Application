@@ -144,13 +144,22 @@ export default function SeriesDetail({ publicMode = false, from = "browse" }) {
 
   const enroll = async () => {
     if (publicMode) return loginFirst();
+    // Paid series: Cashfree checkout (20261217090000); enrolment follows the payment.
+    if (series && !series.is_free) {
+      navigate(`/student/test-series/${seriesId}/checkout`);
+      return undefined;
+    }
     setEnrolling(true);
     setNotice("");
     try {
       await studentSeriesApi.enroll(seriesId);
       await reload();
     } catch (err) {
-      setNotice(isPaymentRequired(err) || isNotAvailable(err) ? "Paid test series can't be bought yet. Free series are open now." : err.message);
+      if (isPaymentRequired(err)) {
+        navigate(`/student/test-series/${seriesId}/checkout`);
+        return undefined;
+      }
+      setNotice(isNotAvailable(err) ? "This series can't be joined right now. Please try again later." : err.message);
     } finally {
       setEnrolling(false);
     }
@@ -213,7 +222,7 @@ export default function SeriesDetail({ publicMode = false, from = "browse" }) {
             ) : (
               <button type="button" onClick={enroll} disabled={enrolling}
                 className={`inline-flex items-center justify-center gap-2 rounded-full bg-(--lp-ink) px-6 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-(--lp-blue-deep) disabled:opacity-60 ${FOCUS}`}>
-                {enrolling ? "Enrolling…" : series.is_free ? "Enrol free" : `Enrol · ${priceLabel(series)}`}
+                {enrolling ? "Enrolling…" : series.is_free ? "Enrol free" : `Buy · ${priceLabel(series)}`}
               </button>
             )}
           </div>

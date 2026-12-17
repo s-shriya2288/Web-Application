@@ -166,14 +166,15 @@ describe("PaymentOversight refund decisions", () => {
     render(<MemoryRouter><PaymentOversight /></MemoryRouter>);
   };
 
-  it("approve records the decision only and says the gateway sends the money", async () => {
+  it("approve records the decision, then sends the refund to Cashfree (process-refund)", async () => {
     handlers.approve_refund = () => ({ id: "r1", code: "RFD-1", status: "approved", gateway_status: "pending", next_step: "process_refund", amount_inr: 499 });
     setup();
     fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
     fireEvent.click(within_dialog("Approve"));
     await waitFor(() => expect(calls("approve_refund")[0]).toMatchObject({ p_id: "r1" }));
     expect(await screen.findByText(/Approved RFD-1/)).toBeInTheDocument();
-    expect(screen.getByText(/payment gateway processes the refund/)).toBeInTheDocument();
+    // process-refund isn't reachable in this test (invoke returns nothing): the admin is told to retry.
+    expect(screen.getByText(/couldn't be sent to Cashfree yet/)).toBeInTheDocument();
     expect(rpc.mock.calls.some(([n]) => n === "process-refund")).toBe(false);
   });
 
@@ -233,10 +234,11 @@ describe("ledger pages", () => {
 });
 
 describe("contract details the clients rely on", () => {
-  it("the browser has no call that marks a payment paid, refunded or sends a refund", () => {
+  it("the browser has no call that marks a payment paid or refunded; refunds go through process-refund", () => {
     expect(transactionsApi.markPaid).toBeUndefined();
     expect(transactionsApi.markRefunded).toBeUndefined();
-    expect(refundsApi.process).toBeUndefined();
+    // 20261217090000: process() asks the process-refund Edge Function (Cashfree); it records nothing itself.
+    expect(typeof refundsApi.process).toBe("function");
   });
 
   it("UL402 is 'payment required'; UL412 (refund policy) is not a blocked account; UL403 still is", async () => {

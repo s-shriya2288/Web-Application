@@ -1,8 +1,11 @@
 // Payment Oversight: recent paid transactions, refund requests and decided
 // refunds (list_transactions, get_refund_stats, list_pending_refunds,
 // list_refund_history, approve_refund, reject_refund; 20261206090300).
-// Approving does not move money: it marks the request approved and the
-// refund waits for the payment gateway ("Awaiting gateway").
+// Approving marks the request approved, then sends it to Cashfree
+// (process-refund, 20261217090000); a refund Cashfree hasn't finished shows
+// "Awaiting gateway", a failed one "Gateway failed" with Retry.
+// "Policy refund" on a transaction: the lead's always-allowed cases, approved
+// at once (adm_refund_policy).
 import { useCallback, useState } from "react";
 import { useRpc } from "../hooks/useRpc";
 import { transactionsApi } from "../services/transactionsApi";
@@ -17,6 +20,24 @@ const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN", { minimumFractio
 const date = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—");
 const STATUS = { paid: "Paid", partially_refunded: "Partly refunded", refunded: "Refunded" };
 const GATEWAY = { not_started: "—", pending: "Awaiting gateway", processed: "Refunded", failed: "Gateway failed" };
+const POLICY_CATEGORIES = [
+  { value: "duplicate_payment", label: "Duplicate payment (access kept)" },
+  { value: "double_charge", label: "Double charge (access kept)" },
+  { value: "gateway_error", label: "Payment gateway technical error" },
+  { value: "platform_wrong_enrolment", label: "Wrong enrolment caused by a platform error" },
+];
+
+// Sends an approved refund to Cashfree; -> a sentence for the toast.
+async function sendRefund(id, code) {
+  try {
+    const r = await refundsApi.process(id);
+    if (r?.gateway_status === "processed") return `${code} refunded on Cashfree.`;
+    if (r?.gateway_status === "failed") return `${code}: Cashfree refused the refund (${r.message || "no reason given"}). Retry from Decided refunds.`;
+    return `${code} sent to Cashfree; it finishes in a few minutes.`;
+  } catch (e) {
+    return `${code} couldn't be sent to Cashfree yet (${e.message}). Retry from Decided refunds.`;
+  }
+}
 
 function Pager({ page, setPage, total }) {
   if (total <= SIZE) return null;
@@ -36,8 +57,16 @@ function Failed({ what, result }) {
   return <div className="ul-edu-empty">Couldn't load {what}. {result.error?.message} <button type="button" className="ul-btn ul-btn--ghost" onClick={() => result.refetch().catch(() => {})}>Retry</button></div>;
 }
 
-function RefundHistory() {
+function RefundHistory({ onToast }) {
   const [page, setPage] = useState(1);
+  const [retrying, setRetrying] = useState(null);
+  const retry = async (r) => {
+    setRetrying(r.id);
+    const message = await sendRefund(r.id, r.code);
+    setRetrying(null);
+    onToast?.({ message, tone: "success" });
+    history.refetch().catch(() => {});
+  };
   const [status, setStatus] = useState("all");
   const history = useRpc(useCallback(() => refundsApi.history({ status, page, size: SIZE }), [status, page]));
   const rows = history.data?.rows || [];
@@ -52,7 +81,9 @@ function RefundHistory() {
         : <div className="ul-edu-table-scroll"><table className="ul-edu-table"><thead><tr><th>Request</th><th>Order</th><th>Student</th><th>Amount</th><th>Decision</th><th>Refund</th><th>Decided</th></tr></thead><tbody>{rows.map((r) => (
           <tr key={r.id}><td>{r.code}</td><td>{r.order_code || "—"}</td><td>{r.student_name}</td><td>{inr(r.amount_inr)}</td>
             <td>{r.status === "approved" ? "Approved" : "Rejected"}{r.note && <span className="ul-dsc-sub" title={r.note}>{r.note}</span>}</td>
-            <td>{r.status === "approved" ? (GATEWAY[r.gateway_status] || r.gateway_status) : "—"}{r.gateway_error && <span className="ul-dsc-sub">{r.gateway_error}</span>}</td>
+            <td>{r.status === "approved" ? (GATEWAY[r.gateway_status] || r.gateway_status) : "—"}{r.gateway_error && <span className="ul-dsc-sub">{r.gateway_error}</span>}
+              {r.status === "approved" && ["pending", "failed"].includes(r.gateway_status) && (
+                <button type="button" className="ul-btn ul-btn--ghost" disabled={retrying === r.id} onClick={() => retry(r)}>{retrying === r.id ? "Sending…" : "Retry"}</button>)}</td>
             <td>{date(r.decided_at)}<span className="ul-dsc-sub">{r.decided_by_name || ""}</span></td></tr>))}</tbody></table></div>}
       <Pager page={page} setPage={setPage} total={history.data?.total || 0} />
     </section>
@@ -63,8 +94,9 @@ export default function PaymentOversight() {
   const [txPage, setTxPage] = useState(1);
   const [refundPage, setRefundPage] = useState(1);
   const [showHistory, setShowHistory] = useState(false);
-  const [dialog, setDialog] = useState(null);   // {kind: "approve" | "reject", row}
+  const [dialog, setDialog] = useState(null);   // {kind: "approve" | "reject" | "policy", row}
   const [note, setNote] = useState("");
+  const [category, setCategory] = useState(POLICY_CATEGORIES[0].value);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
   // Stable requests: inline arrows re-ran every fetch on every render.
@@ -74,15 +106,21 @@ export default function PaymentOversight() {
   const rows = tx.data?.rows || []; const refunds = pending.data?.rows || [];
   const s = stats.data || {};
 
-  const open = (kind, row) => { setNote(""); setDialog({ kind, row }); };
+  const open = (kind, row) => { setNote(""); setCategory(POLICY_CATEGORIES[0].value); setDialog({ kind, row }); };
   const decide = async () => {
     const { kind, row } = dialog;
-    if (kind === "reject" && note.trim().length < 3) return;
+    if ((kind === "reject" || kind === "policy") && note.trim().length < 3) return;
     setBusy(true);
     try {
       if (kind === "approve") {
         const r = await refundsApi.approve(row.id, note.trim());
-        setToast({ message: `Approved ${r?.code || row.code} (${inr(r?.amount_inr ?? row.amount_inr)}). The money goes back when the payment gateway processes the refund.`, tone: "success" });
+        const sent = await sendRefund(row.id, r?.code || row.code);
+        setToast({ message: `Approved ${r?.code || row.code} (${inr(r?.amount_inr ?? row.amount_inr)}). ${sent}`, tone: "success" });
+      } else if (kind === "policy") {
+        const r = await refundsApi.policyRefund(row.id, category, note.trim());
+        const sent = await sendRefund(r.refund_id, r.code);
+        setToast({ message: `Refund ${r.code} approved under the refund policy (${inr(r.amount_inr)}). ${sent}`, tone: "success" });
+        tx.refetch().catch(() => {});
       } else {
         await refundsApi.reject(row.id, note.trim());
         setToast({ message: `Rejected ${row.code}. The student has been told why.`, tone: "success" });
@@ -128,31 +166,42 @@ export default function PaymentOversight() {
       {tx.loading ? <div className="ul-edu-empty">Loading payments…</div>
         : tx.error ? <Failed what="payments" result={tx} />
         : !rows.length ? <div className="ul-edu-empty">No payments yet.</div>
-        : <div className="ul-edu-table-scroll"><table className="ul-edu-table"><thead><tr><th>Order</th><th>Date</th><th>Student</th><th>Series</th><th>Amount</th><th>Status</th></tr></thead><tbody>{rows.map((r) => (
+        : <div className="ul-edu-table-scroll"><table className="ul-edu-table"><thead><tr><th>Order</th><th>Date</th><th>Student</th><th>Series</th><th>Amount</th><th>Status</th><th /></tr></thead><tbody>{rows.map((r) => (
           <tr key={r.id}><td>{r.order_code || r.txn_code}</td><td>{date(r.paid_at)}</td><td>{r.student_name}</td><td>{r.series_title}</td>
             <td>{inr(r.amount_inr)}{Number(r.refunded_inr) > 0 && <span className="ul-dsc-sub">{inr(r.refunded_inr)} refunded</span>}</td>
-            <td>{STATUS[r.status] || r.status || "Paid"}</td></tr>))}</tbody></table></div>}
+            <td>{STATUS[r.status] || r.status || "Paid"}</td>
+            <td>{["paid", "partially_refunded"].includes(r.status || "paid") && (
+              <button type="button" className="ul-btn ul-btn--ghost" onClick={() => open("policy", r)}>Policy refund</button>)}</td></tr>))}</tbody></table></div>}
       <Pager page={txPage} setPage={setTxPage} total={tx.data?.total || 0} />
     </section>
 
-    {showHistory ? <RefundHistory /> : <button type="button" className="ul-btn ul-btn--ghost" onClick={() => setShowHistory(true)}>Show decided refunds</button>}
+    {showHistory ? <RefundHistory onToast={setToast} /> : <button type="button" className="ul-btn ul-btn--ghost" onClick={() => setShowHistory(true)}>Show decided refunds</button>}
 
     <ConfirmModal
       open={!!dialog}
-      title={dialog?.kind === "approve" ? `Approve refund ${dialog?.row.code}?` : `Reject refund ${dialog?.row.code}?`}
+      title={dialog?.kind === "approve" ? `Approve refund ${dialog?.row.code}?` : dialog?.kind === "policy" ? `Policy refund for ${dialog?.row.order_code || dialog?.row.txn_code}?` : `Reject refund ${dialog?.row.code}?`}
       description={dialog?.kind === "approve"
-        ? `${dialog?.row.student_name} asked for ${inr(dialog?.row.amount_inr)} back for "${dialog?.row.item_title}". Approving records your decision; the money is returned when the payment gateway processes it, and a full refund then ends the student's access.`
+        ? `${dialog?.row.student_name} asked for ${inr(dialog?.row.amount_inr)} back for "${dialog?.row.item_title}". Approving sends the refund to Cashfree; a full refund ends the student's access.`
+        : dialog?.kind === "policy"
+        ? `Refunds everything not yet refunded to ${dialog?.row.student_name} for "${dialog?.row.series_title}", approved at once. Duplicate payment and double charge keep the student's access; the other two end it.`
         : `${dialog?.row.student_name} will be told the request was declined, with your note.`}
-      confirmLabel={busy ? "Saving…" : dialog?.kind === "approve" ? "Approve" : "Reject"}
-      tone={dialog?.kind === "reject" ? "danger" : "default"}
-      confirmDisabled={busy || (dialog?.kind === "reject" && note.trim().length < 3)}
+      confirmLabel={busy ? "Saving…" : dialog?.kind === "approve" ? "Approve" : dialog?.kind === "policy" ? "Refund" : "Reject"}
+      tone={dialog?.kind === "approve" ? "default" : "danger"}
+      confirmDisabled={busy || ((dialog?.kind === "reject" || dialog?.kind === "policy") && note.trim().length < 3)}
       onConfirm={decide}
       onCancel={() => { if (!busy) setDialog(null); }}
     >
-      <label className="ul-confirm-modal__field">{dialog?.kind === "reject" ? "Reason (sent to the student)" : "Note (optional, for admins)"}
+      {dialog?.kind === "policy" && (
+        <label className="ul-confirm-modal__field">What happened
+          <select className="ul-edu-select" value={category} onChange={(e) => setCategory(e.target.value)}>
+            {POLICY_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+          </select>
+        </label>
+      )}
+      <label className="ul-confirm-modal__field">{dialog?.kind === "reject" ? "Reason (sent to the student)" : dialog?.kind === "policy" ? "Note (required, for admins)" : "Note (optional, for admins)"}
         <textarea value={note} maxLength={1000} rows={3} onChange={(e) => setNote(e.target.value)} />
       </label>
-      {dialog?.kind === "reject" && note.trim().length < 3 && <span className="ul-dsc-sub">Write at least 3 characters.</span>}
+      {(dialog?.kind === "reject" || dialog?.kind === "policy") && note.trim().length < 3 && <span className="ul-dsc-sub">Write at least 3 characters.</span>}
     </ConfirmModal>
   </div>;
 }

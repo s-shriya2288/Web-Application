@@ -3828,6 +3828,61 @@ reports; unknown payment methods are stored as `other`.
   `docs/EDGE_FUNCTIONS.md`); nothing calls them now.
 - Student checkout UI, order history and refund request screens are not built (the RPCs exist).
 
+## Payments on Cashfree (2026-12-17, local only)
+
+Gateway: Cashfree (lead's WhatsApp, 17 Dec; the decisions PDF said Razorpay). Branch `cashfree-test-series-payments`
+from `upstream/master` 98f1581. **Not pushed, migration NOT applied, functions NOT deployed, not tried in the Cashfree
+sandbox yet** (needs test keys and an approved push / deploy). Contract: `docs/PAYMENTS_CORE_CONTRACT.md` section 9.
+
+- Migration `20261217090000_admin_payments_cashfree.sql` (needs the 20261206 payments core, also not applied):
+  table `adm_series_prices` (ours; FK to test_series ON DELETE CASCADE, covered by the unique index; RLS on, no
+  policies, no browser grants); columns `payments.country_code`, `refund_requests.refund_category`, `auto_approved`,
+  `keep_access`, `outside_payment`, `gateway_payment_id` (our tables); settings `pay_default_country`,
+  `pay_enabled_countries` (insert on conflict do nothing); functions `adm_series_price`, `adm_pay_capture`,
+  `adm_auto_refund`, `adm_record_refund_outcome`, `adm_pay_refund_job`, `adm_pay_order_ref` (service role),
+  `adm_refund_policy` (admin RPC); `student_request_refund` replaced (ours). No lead table, CHECK, trigger, RLS or
+  policy changes. Rollback: `scripts/rollback_20261217090000_admin_payments_cashfree.sql` (restores the 20261206090200
+  `student_request_refund` body verbatim).
+- Edge Functions: new `cashfree-checkout` (verify_jwt true, added to config.toml); `payment-webhook` and
+  `process-refund` rewritten for Cashfree; shared `_shared/cashfree.js` (pure, unit-tested) and `_shared/cashfreeApi.ts`.
+  Secrets: `CASHFREE_CLIENT_ID`, `CASHFREE_CLIENT_SECRET`, `CASHFREE_ENV` (sandbox | production), optional `SITE_URL`.
+- Student: `/student/test-series/:id/checkout` (`SeriesCheckout.jsx`: server price, coupon, GST, mobile number,
+  Pay on Cashfree), `/student/payment/return` (`PaymentReturn.jsx`: confirms with `verify`, retries while pending,
+  Try again on failure), `/student/orders` (`MyOrders.jsx`: orders, refund status, refund requests; auto-approved ones
+  are sent to Cashfree at once). Paid series show "Buy · ₹…" and open the checkout (SeriesDetail, SeriesList);
+  Account links to Payments & refunds. `services/paymentsApi.js`. The old mock `Checkout.jsx`, `Orders.jsx`,
+  `PaymentResult.jsx` stay unmounted.
+- Admin: Payment Oversight approves then sends the refund (`process-refund`), Retry for awaiting / failed refunds in
+  Decided refunds, and "Policy refund" on a transaction (`adm_refund_policy`). `refundsApi.process`, `policyRefund`.
+- Tests: `supabase/tests/payments_cashfree.sql` (prices, capture, double charge, duplicate payment, amount mismatch,
+  policy refund, student requests, grants) and `payments_core.sql` (settings count now `>= 7`) pass on PGlite with all
+  76 migrations; `student_rpcs`, `qa_nov30`, `security_rbac_sweep`, `security_idor` pass. Vitest: new
+  `tests/payments-cashfree.test.jsx` (20); `payments-core.test.jsx` updated (approve now calls process-refund). Full
+  suite: 546 pass, 8 fail, all failing on master too (2 `vercel.json`, 4 `founders-section` after the 98f1581 founders
+  update, 2 `test-assets`). `npm run build` ✅.
+
+**Assumptions (to confirm)**
+- Cashfree needs a customer phone on every order: the checkout asks for a 10-digit Indian mobile (profile phone used
+  when valid). It isn't saved to the profile.
+- Order id at Cashfree = our `ORD-` code; Cashfree's order expiry = our pending-order expiry (at least 16 minutes).
+- A student can self-report "charged twice" / "technical problem" any time; only a duplicate the database can see is
+  auto-approved, the rest wait for an admin (a student's word alone doesn't move money).
+- `approve_refund` counts unprocessed approved refunds (outside ones too) against what is left to refund: an admin
+  may have to wait for an outside refund to finish before approving another on the same order.
+- Duplicate-payment and double-charge refunds keep access; gateway-error and wrong-enrolment refunds end it.
+
+**Open**
+- Cashfree sandbox account and test keys (the user signs in and sets them; nothing tested against Cashfree yet).
+- With approval: push `20261130100000`, the four 20261206 payment migrations and `20261217090000`; run
+  `scripts/admin_payments_cron.sql`; deploy `cashfree-checkout`, `payment-webhook`, `process-refund`; set the secrets;
+  add the webhook URL `https://<project>.supabase.co/functions/v1/payment-webhook` in Cashfree (Developers > Webhooks).
+- Sandbox test plan from the decisions PDF: success, failure, abandoned checkout, retry, coupons, access, refunds,
+  reconciliation; review with Deepak before live mode. A real purchase and refund only after explicit approval.
+- `vercel.json` report-only CSP doesn't list `sdk.cashfree.com` (script-src / connect-src) or Cashfree in
+  `form-action`; it only reports today, but add them before the CSP is enforced. Left alone because Ansh edits that file.
+- GST rate, platform commission, refund gateway fees: still the 6 Dec placeholders (18 % inclusive, 0 %).
+- `adm_pay_quote` still prices from `price_inr`; switch to `adm_series_price` when a second country is enabled.
+
 ## Live class on 100ms (2026-12-05, local only)
 
 Frontend only, no database or edge-function changes. `/teacher/live-class` and

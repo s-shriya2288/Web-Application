@@ -1,5 +1,5 @@
 import { lazy } from "react";
-import { Navigate, Route, useLocation, useParams } from "react-router-dom";
+import { Navigate, Route, useLocation } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const SeriesList = lazy(() => import("./pages/SeriesList"));
@@ -14,6 +14,10 @@ const Account = lazy(() => import("./pages/Account"));
 const ComingSoon = lazy(() => import("./pages/ComingSoon"));
 const StudentOnboarding = lazy(() => import("./pages/StudentOnboarding"));
 const Notifications = lazy(() => import("./pages/Notifications"));
+// Cashfree payments (20261217090000, docs/PAYMENTS_CORE_CONTRACT.md "Cashfree")
+const SeriesCheckout = lazy(() => import("./pages/SeriesCheckout"));
+const PaymentReturn = lazy(() => import("./pages/PaymentReturn"));
+const MyOrders = lazy(() => import("./pages/MyOrders"));
 const LiveClassRoom = lazy(() => import("../../components/liveclass/LiveClassRoom"));
 const LiveClasses = lazy(() => import("../../components/liveclass/LiveClassPages").then((m) => ({ default: m.StudentLiveClasses })));
 import { homePathForUser } from "../../utils/roles";
@@ -29,11 +33,6 @@ export function ToSeriesList() {
   const params = new URLSearchParams(search);
   const q = params.get("q") || params.get("search") || params.get("category") || "";
   return <Navigate to={`/student/test-series${q ? `?q=${encodeURIComponent(q)}` : ""}`} replace />;
-}
-
-function ToSeriesDetail() {
-  const { seriesId } = useParams();
-  return <Navigate to={`/student/test-series/${seriesId}`} replace />;
 }
 
 // The old multi-step sign-up wizard created demo accounts and stays retired:
@@ -56,7 +55,6 @@ export const studentOnboardingRoutes = (
 const COMING_SOON = [
   ["messages", "Messages"],
   ["certificates", "Certificates"],
-  ["orders", "Payments"],
   ["help-complaints", "Help & complaints"],
   ["help-complaints/:ticketId", "Help & complaints"],
   ["calendar", "Calendar"],
@@ -92,7 +90,9 @@ const studentRoutes = (
     <Route path="test-series/:seriesId" element={<SeriesDetail />} />
     <Route path="my-tests/:seriesId" element={<SeriesDetail from="mine" />} />
     <Route path="dashboard/series/:seriesId" element={<SeriesDetail from="dashboard" />} />
-    <Route path="test-series/:seriesId/checkout" element={<ToSeriesDetail />} />
+    <Route path="test-series/:seriesId/checkout" element={<SeriesCheckout />} />
+    <Route path="payment/return" element={<PaymentReturn />} />
+    <Route path="orders" element={<MyOrders />} />
     <Route path="test/:testId" element={<TestIntro />} />
     <Route path="test/:testId/take" element={<TestRunner />} />
     <Route path="report/:attemptId" element={<TestReport />} />

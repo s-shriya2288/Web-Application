@@ -382,3 +382,67 @@ Deleting a profile (`adm_account_delete_self`, `adm_account_delete_by_admin`, th
 `delete-account` / `admin-delete-student` Edge Functions) keeps every payment, refund request and
 redemption: `user_id` becomes null and the snapshots keep the name, email and series title. The
 enrolment row is removed with the profile (its foreign key cascades), as before.
+
+---
+
+## 9. Cashfree, prices per country, always-allowed refunds (20261217090000)
+
+Gateway: **Cashfree** (lead, 17 Dec 2026; replaces the Razorpay preference in the decisions PDF).
+Hosted checkout only: the browser gets a `payment_session_id` and opens Cashfree's page with the JS SDK
+(`https://sdk.cashfree.com/js/v3/cashfree.js`, `redirectTarget: "_self"`). Methods offered on every order:
+UPI, credit cards, debit cards, netbanking (`order_meta.payment_methods = "cc,dc,upi,nb"`).
+Edge Functions: `cashfree-checkout`, `payment-webhook`, `process-refund` (docs/EDGE_FUNCTIONS.md).
+Pure helpers shared with the tests: `supabase/functions/_shared/cashfree.js`.
+
+### Flow
+```
+checkout  cashfree-checkout create: adm_create_pending_payment -> Cashfree POST /orders (order_id = ORD-…)
+          -> adm_attach_gateway_order('cashfree', ORD-…) -> payment_session_id -> Cashfree hosted page
+return    /student/payment/return?order=ORD-… -> cashfree-checkout verify (GET /orders/{id}/payments)
+          -> adm_pay_capture / adm_fail_payment (same as the webhook; whichever comes first wins, both idempotent)
+webhook   PAYMENT_SUCCESS -> adm_pay_capture; PAYMENT_FAILED / USER_DROPPED -> adm_fail_payment;
+          REFUND_STATUS -> adm_record_refund_outcome
+refund    approve_refund / adm_refund_policy / student auto-approval -> process-refund
+          -> Cashfree POST /orders/{id}/refunds (refund_id = RFD-…) -> adm_record_refund_outcome (now or by webhook)
+```
+
+### Multi-currency readiness
+- `adm_series_prices (series_id → test_series cascade, country_code ^[A-Z]{2}$, currency ^[A-Z]{3}$, price_minor > 0,
+  is_active, unique (series_id, country_code))`: RLS on, no browser grants. Empty in Phase 1.
+- `payments.country_code` (default `IN`); `payments.currency` already existed. Money columns named `*_paise` hold
+  the currency's minor unit.
+- Settings `pay_default_country` (`"IN"`), `pay_enabled_countries` (`["IN"]`).
+- `adm_series_price(series, country) → {country_code, currency, price_minor, source}` (service role): an enabled
+  country's active row, else the default (`test_series_admin.price_inr`, `pay_currency`). Phase 1 checkout still
+  prices from `price_inr`; switching `adm_pay_quote` to `adm_series_price` is the step when a second country is added.
+
+### Always-allowed, auto-approved refunds
+Categories (`refund_requests.refund_category`): `duplicate_payment`, `gateway_error`, `double_charge`,
+`platform_wrong_enrolment`. New columns: `auto_approved`, `keep_access` (the refund doesn't end access),
+`outside_payment` (money the gateway took that isn't on the payment's totals), `gateway_payment_id` (which capture;
+one refund per capture).
+
+| Case | Who detects it | Refund | Access |
+|---|---|---|---|
+| Second capture on a paid order | `adm_pay_capture` | the capture, outside the payment | kept |
+| Captured amount ≠ order total | `adm_pay_capture` (order → failed) | what was taken, outside the payment | none granted |
+| Late capture of an older order for a series bought through a newer one (two tabs) | `adm_pay_capture` (order → paid, fee/earning 0) | all of it | kept (newer order) |
+| Student: "charged twice" with another paid order for the series within a day | `student_request_refund` | all of it | kept |
+| Admin: any of the four ("Policy refund" in Payment Oversight) | `adm_refund_policy` (note required) | everything not yet refunded | kept for duplicate / double charge; ended for gateway error / wrong enrolment |
+
+`duplicate_charge` and `technical_issue` student requests skip the refund window and the "test started" rule;
+when the database can't confirm a duplicate they wait for an admin as before.
+
+### Functions (service role unless noted)
+- `adm_pay_capture(gateway, order_id, gateway_payment_id, method, amount_paise, event_id)` → `adm_complete_payment`'s
+  JSON plus `auto_refund_case` (`double_charge` | `gateway_error` | `duplicate_payment` | null) and `refund`
+  (`adm_auto_refund`'s JSON or null). The adapter sends `refund.refund_id` to `process-refund` at once.
+- `adm_auto_refund(payment, category, note, amount_paise, keep_access, outside, gateway_payment_id, requested_by, role)`
+  → approve_refund-style JSON plus `refund_id`, `auto_approved`, `already_exists` (same capture again).
+- `adm_record_refund_outcome(refund, ok, gateway_refund_id, error)`: `adm_record_refund_result` for ordinary refunds;
+  keep_access / outside refunds are recorded without touching access.
+- `adm_pay_refund_job(refund_id | code)`, `adm_pay_order_ref(order_code | gateway + gateway_order_id)`: lookups for the adapter.
+- `adm_refund_policy(payment, category, note)` (authenticated; admins only inside) → auto-approved refund JSON.
+- `student_request_refund` (replaced): returns `auto_approved` too.
+
+Error codes are unchanged (`UL409 over_refund` / `status`, `22023` for an unknown category or a missing note).

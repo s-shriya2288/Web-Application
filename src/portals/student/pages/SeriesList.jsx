@@ -216,13 +216,19 @@ export default function SeriesList({ publicMode = false }) {
       setLoginFor(series.id);
       return;
     }
+    // Paid series: Cashfree checkout (20261217090000).
+    if (!series.is_free) {
+      navigate(`/student/test-series/${series.id}/checkout`);
+      return;
+    }
     setBusyId(series.id);
     setNotice("");
     try {
       await studentSeriesApi.enroll(series.id);
       setData({ ...data, items: data.items.map((s) => (s.id === series.id ? { ...s, is_enrolled: true } : s)) });
     } catch (err) {
-      setNotice(isPaymentRequired(err) || isNotAvailable(err) ? "Paid test series can't be bought yet. Free series are open now." : err.message);
+      if (isPaymentRequired(err)) navigate(`/student/test-series/${series.id}/checkout`);
+      else setNotice(isNotAvailable(err) ? "This series can't be joined right now. Please try again later." : err.message);
     } finally {
       setBusyId(null);
     }

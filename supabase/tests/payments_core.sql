@@ -109,7 +109,7 @@ end $fx$;
 do $$
 declare v jsonb;
 begin
-  perform pg_temp.ok((select count(*) from public.platform_settings where key like 'pay\_%' escape '\') = 7, 'seven pay_ settings');
+  perform pg_temp.ok((select count(*) from public.platform_settings where key like 'pay\_%' escape '\') >= 7, 'the seven pay_ settings (20261217090000 adds two)');
   perform pg_temp.ok((public.adm_pay_setting('pay_gst_percent') #>> '{}')::numeric = 18, 'GST default 18');
   v := public.adm_pay_amounts(49900, 0);
   perform pg_temp.ok((v ->> 'gst_paise')::int = 7612 and (v ->> 'total_paise')::int = 49900, 'GST inclusive: 7612 of 49900 paise');

@@ -202,6 +202,12 @@ function ProfileFields({ user, email, initial, reload, message, setMessage }) {
           <LockIcon className="h-4 w-4" aria-hidden="true" />
           Change password
         </Link>
+        <Link
+          to="/student/orders"
+          className={`inline-flex items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-(--lp-ink) ring-1 ring-(--lp-line) transition-colors duration-200 hover:bg-(--lp-grey) ${FOCUS}`}
+        >
+          Payments &amp; refunds
+        </Link>
       </div>
     </form>
   );
