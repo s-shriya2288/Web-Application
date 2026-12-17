@@ -1,1 +1,0 @@
-import{xt as e}from"./index-Bm-nbmjq.js";import{n as t,t as n}from"./GradingWorkspace-ByxMLv9E.js";import{t as r}from"./jsx-runtime-BVQXJMCF.js";var i=r();function a(){return(0,i.jsx)(t,{basePath:`/teacher/evaluate`})}function o(){let{attemptId:t}=e();return(0,i.jsx)(n,{attemptId:t,backTo:`/teacher/evaluate`},t)}export{o as EvaluateAttempt,a as EvaluateList};

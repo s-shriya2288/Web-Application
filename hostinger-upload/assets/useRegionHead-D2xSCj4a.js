@@ -1,1 +1,0 @@
-import{at as e}from"./index-Bm-nbmjq.js";import{b as t}from"./regionalHeadsMock-GdeVF5e_.js";import{y as n}from"./regionalPortalMock-DbPvxiz4.js";function r(){let{user:r}=e(),i=t(),a=r&&r.role===`regionalhead`&&i.heads.find(e=>e.id===r.headId&&e.status===`active`)||null,o=a?a.region:``;return{user:r,head:a,region:o,data:n(o),authorized:!!a}}export{r as t};

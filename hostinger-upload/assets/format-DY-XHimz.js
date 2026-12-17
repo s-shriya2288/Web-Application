@@ -1,1 +1,0 @@
-var e=(e,t=!1)=>e?new Date(e).toLocaleString(`en-IN`,t?{day:`2-digit`,month:`short`,year:`numeric`,hour:`2-digit`,minute:`2-digit`}:{day:`2-digit`,month:`short`,year:`numeric`}):`—`;export{e as t};
