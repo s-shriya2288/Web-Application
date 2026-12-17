@@ -3831,8 +3831,14 @@ reports; unknown payment methods are stored as `other`.
 ## Payments on Cashfree (2026-12-17, local only)
 
 Gateway: Cashfree (lead's WhatsApp, 17 Dec; the decisions PDF said Razorpay). Branch `cashfree-test-series-payments`
-from `upstream/master` 98f1581. **Not pushed, migration NOT applied, functions NOT deployed, not tried in the Cashfree
-sandbox yet** (needs test keys and an approved push / deploy). Contract: `docs/PAYMENTS_CORE_CONTRACT.md` section 9.
+from `upstream/master` 98f1581. **Not pushed, migration NOT applied, functions NOT deployed.** Contract: `docs/PAYMENTS_CORE_CONTRACT.md` section 9.
+Cashfree sandbox (17 Dec, adapter only, no Supabase): `node scripts/cashfree-sandbox-smoke.mjs` with test keys in the
+git-ignored `supabase/functions/.env` passed 12 of 12: order with cc,dc,upi,nb; UPI success read back as paid, 100
+paise, method upi; UPI failure read back as failed with the order still ACTIVE (retry); abandoned order with no
+attempts; refund by our RFD- id accepted, readable by that id, and a second refund refused. Note: the sandbox took
+about 60 s to fail a UPI collect, longer than PaymentReturn's ~30 s polling, so the page shows "pending" until the
+webhook or a later verify updates it. Still untested end to end: enrolment, webhook, coupons, auto refunds (need the
+approved push and deploy).
 
 - Migration `20261217090000_admin_payments_cashfree.sql` (needs the 20261206 payments core, also not applied):
   table `adm_series_prices` (ours; FK to test_series ON DELETE CASCADE, covered by the unique index; RLS on, no
