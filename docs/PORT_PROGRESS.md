@@ -3888,8 +3888,9 @@ approved push and deploy).
 - Done 17 Dec (see top of this section). Left: webhook URL in the Cashfree dashboard for refund events; cron
   (`scripts/admin_payments_cron.sql`, needs approval) only for expiring stale orders; the 9 tests in
   `docs/CASHFREE_SANDBOX_TEST.md`.
-- `adm_pay_quote` doesn't check that a series is published: an unpublished paid series can be bought from its
-  direct checkout URL (6 Dec code). Useful for testing with a draft series; decide whether to block it before live.
+- Checked 18 Dec on the live project: `adm_pay_quote` only sells series in `adm_live_series()` (published, active,
+  not deleted, inside its window); a draft gives P0002 "Test series not found". So the sandbox test series has to be
+  published for the test and unpublished afterwards.
 - Sandbox test plan from the decisions PDF: success, failure, abandoned checkout, retry, coupons, access, refunds,
   reconciliation; review with Deepak before live mode. A real purchase and refund only after explicit approval.
 - `vercel.json` report-only CSP doesn't list `sdk.cashfree.com` (script-src / connect-src) or Cashfree in

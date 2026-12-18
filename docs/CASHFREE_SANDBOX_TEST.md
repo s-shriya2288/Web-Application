@@ -34,8 +34,9 @@ already ran can't be checked without SQL).
 
 ## Test data
 
-- A test series that real students can't see: create a **draft** (unpublished) series as admin, set Pricing to Paid,
-  ₹1, access 30 days. The checkout works from the direct URL `/student/test-series/<id>/checkout`.
+- A test series: created as a draft (₹1, Paid, 30 days, one question), then **published only for the test run** and
+  unpublished straight after. Payments only accept published series (`adm_live_series()`); a draft checkout says
+  "Test series not found". While it's published, students can see it in the series list.
 - A test student account you own (not a real student).
 - A coupon for the coupon test, e.g. 50 % off, 1 use, limited to that series.
 
@@ -55,6 +56,6 @@ already ran can't be checked without SQL).
 
 ## Afterwards
 
-- Delete the draft test series (cascades its prices) or leave it unpublished.
+- Unpublish the test series (or delete it).
 - Before live mode: Deepak reviews; production keys and `CASHFREE_ENV=production` go in with a separate approval;
   set `SITE_URL` to the real site; add `sdk.cashfree.com` to the CSP in `vercel.json`.
