@@ -133,6 +133,41 @@ export async function verifyCashfreeSignature({ rawBody, timestamp, signature, s
   return timingSafeEqual(expected, signature);
 }
 
+// JSON.parse for Cashfree bodies. Cashfree ids (cf_payment_id, cf_refund_id,
+// ...) are 19-digit integers; webhooks send some as bare numbers, and
+// JSON.parse rounds anything past 2^53 (1487486760451793408 -> ...793400).
+// The rounded id then differs from the exact one the API returns as a string,
+// which made one payment look like a double charge (sandbox, 18 Dec 2026).
+// This quotes every bare integer of 16+ digits outside strings, then parses.
+export function parseCashfreeJson(text) {
+  const s = String(text ?? "");
+  let out = "";
+  let i = 0;
+  let inString = false;
+  while (i < s.length) {
+    const c = s[i];
+    if (inString) {
+      out += c;
+      if (c === "\\") { out += s[i + 1] ?? ""; i += 2; continue; }
+      if (c === "\"") inString = false;
+      i += 1;
+      continue;
+    }
+    if (c === "\"") { inString = true; out += c; i += 1; continue; }
+    if (c === "-" || (c >= "0" && c <= "9")) {
+      let j = i + 1;
+      while (j < s.length && /[0-9.eE+-]/.test(s[j])) j += 1;
+      const token = s.slice(i, j);
+      out += /^-?\d{16,}$/.test(token) ? `"${token}"` : token;
+      i = j;
+      continue;
+    }
+    out += c;
+    i += 1;
+  }
+  return JSON.parse(out);
+}
+
 // One webhook payload -> what to do.
 //   {kind: 'payment', outcome: 'success' | 'failed' | 'dropped' | 'other', orderId, paymentId, amountPaise, method, message, eventId, type}
 //   {kind: 'refund', outcome: 'success' | 'cancelled' | 'pending', orderId, refundId, cfRefundId, amountPaise, message, eventId, type}

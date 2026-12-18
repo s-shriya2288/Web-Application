@@ -3880,6 +3880,18 @@ approved push and deploy).
   may have to wait for an outside refund to finish before approving another on the same order.
 - Duplicate-payment and double-charge refunds keep access; gateway-error and wrong-enrolment refunds end it.
 
+**Sandbox run 18 Dec (live project, sandbox keys)**
+- Test 1 (pay + enrol): draft series published for the test, checkout ₹1 (GST 18 % included shown), Cashfree page offered
+  UPI (QR), card and netbanking; paid with Cashfree's test Visa + simulator SUCCESS. Return page "You're enrolled",
+  access until +30 days, order ORD-100001 Paid / Card. PASS.
+- BUG found: the same payment also got an automatic "double charge" refund (RFD-1001, sent to Cashfree, SUCCESS in the
+  sandbox). Cause: Cashfree ids are 19-digit integers; the webhook sends cf_payment_id as a bare number, JSON.parse
+  rounded it (…793408 -> …793400), so it differed from the exact string the verify step got from the API, and
+  `adm_pay_capture` saw a second capture. Fix: `parseCashfreeJson` in `_shared/cashfree.js` quotes bare 16+ digit
+  integers before parsing; used by `payment-webhook` and every Cashfree API call (`cashfreeApi.ts`). Test added.
+  Needs a redeploy of the three functions (approval). ORD-100001 stays as test data (refund recorded "pending" here,
+  SUCCESS at Cashfree because the refund webhook URL isn't set in the dashboard yet).
+
 **Open**
 - Correction (17 Dec, `migration list --remote`): `20261130100000` and the four 20261206 payment migrations are
   ALREADY live. Pending: `20261215090000`, `20261216090000` (live classes, on master) and `20261217090000`; one

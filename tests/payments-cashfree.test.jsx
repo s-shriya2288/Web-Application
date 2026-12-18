@@ -24,7 +24,7 @@ vi.mock("../src/hooks/useAuth", () => ({ useAuth: () => ({ user: { role: "admin"
 
 import {
   PAYMENT_METHODS, buildOrderBody, cashfreeBaseUrl, interpretCashfreeWebhook, latestPaymentState, methodFromGroup,
-  normalizeIndianPhone, orderExpiry, refundCodeFrom, returnUrlFor, siteUrlFor, toPaise, toRupees, verifyCashfreeSignature,
+  normalizeIndianPhone, orderExpiry, parseCashfreeJson, refundCodeFrom, returnUrlFor, siteUrlFor, toPaise, toRupees, verifyCashfreeSignature,
 } from "../supabase/functions/_shared/cashfree.js";
 import { normalizePhone, refundReasonsFor, rupees } from "../src/portals/student/services/paymentsApi";
 import SeriesCheckout from "../src/portals/student/pages/SeriesCheckout";
@@ -37,6 +37,22 @@ beforeEach(() => { rpc.mockClear(); invoke.mockReset(); for (const k of Object.k
 afterEach(() => cleanup());
 
 describe("Cashfree helpers (_shared/cashfree.js)", () => {
+  it("keeps 19-digit Cashfree ids exact, so one payment never looks like two", () => {
+    const raw = '{"type":"PAYMENT_SUCCESS_WEBHOOK","data":{"order":{"order_id":"ORD-100001","order_amount":1.00},'
+      + '"payment":{"cf_payment_id":1487486760451793408,"payment_status":"SUCCESS","payment_amount":1.00,"payment_group":"debit_card",'
+      + '"payment_message":"note: 1234567890123456789, kept"}}}';
+    expect(String(JSON.parse(raw).data.payment.cf_payment_id)).not.toBe("1487486760451793408");
+    const event = parseCashfreeJson(raw);
+    expect(event.data.payment.cf_payment_id).toBe("1487486760451793408");
+    expect(event.data.payment.payment_amount).toBe(1);
+    expect(event.data.payment.payment_message).toBe("note: 1234567890123456789, kept");
+    expect(interpretCashfreeWebhook(event).paymentId).toBe("1487486760451793408");
+    // the API's string form and the webhook's number form now give the same id
+    expect(latestPaymentState(parseCashfreeJson('[{"cf_payment_id":"1487486760451793408","payment_status":"SUCCESS","payment_amount":1}]')).payment.cf_payment_id)
+      .toBe("1487486760451793408");
+    expect(parseCashfreeJson('{"a":[-12345678901234567890,42,"x\\"y"],"b":1e3}')).toEqual({ a: ["-12345678901234567890", 42, 'x"y'], b: 1000 });
+  });
+
   it("money: paise <-> rupees without float drift", () => {
     expect(toPaise(499)).toBe(49900);
     expect(toPaise("469.10")).toBe(46910);

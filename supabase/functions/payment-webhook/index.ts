@@ -16,7 +16,7 @@
 // retrying; they stay in payment_events for admins. Other errors answer 500.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { json, options } from "../_shared/auth.ts";
-import { GATEWAY, interpretCashfreeWebhook, refundCodeFrom, verifyCashfreeSignature } from "../_shared/cashfree.js";
+import { GATEWAY, interpretCashfreeWebhook, parseCashfreeJson, refundCodeFrom, verifyCashfreeSignature } from "../_shared/cashfree.js";
 import { sendAutoRefund } from "../_shared/cashfreeApi.ts";
 
 const BUSINESS = new Set(["P0002", "UL409", "UL422", "22023"]);
@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
   if (!valid) return json({ error: "Invalid signature" }, 401);
 
   let event: unknown;
-  try { event = JSON.parse(rawBody); } catch { return json({ error: "Bad JSON" }, 400); }
+  try { event = parseCashfreeJson(rawBody); } catch { return json({ error: "Bad JSON" }, 400); }
   const action = interpretCashfreeWebhook(event);
   if (action.kind === "ignore") return json({ received: true, ignored: action.type || "unknown" });
 

@@ -4,7 +4,7 @@
 // here only; nothing is ever returned to the browser except the order's
 // payment_session_id.
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { CASHFREE_API_VERSION, GATEWAY, cashfreeBaseUrl, toRupees } from "./cashfree.js";
+import { CASHFREE_API_VERSION, GATEWAY, cashfreeBaseUrl, parseCashfreeJson, toRupees } from "./cashfree.js";
 
 export class CashfreeError extends Error {
   status: number;
@@ -32,7 +32,8 @@ export async function cf(path: string, init: { method?: string; body?: unknown; 
   const res = await fetch(`${cashfreeBaseUrl(cashfreeMode())}${path}`, {
     method: init.method ?? "GET", headers, body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
-  const data = await res.json().catch(() => ({}));
+  // Keeps 19-digit ids exact (see parseCashfreeJson).
+  const data = await res.text().then(parseCashfreeJson).catch(() => ({}));
   if (!res.ok) throw new CashfreeError(data?.message || `Cashfree returned ${res.status}`, res.status, data?.code ?? data?.type ?? null);
   return data;
 }
