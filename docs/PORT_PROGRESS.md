@@ -3889,8 +3889,15 @@ approved push and deploy).
   rounded it (…793408 -> …793400), so it differed from the exact string the verify step got from the API, and
   `adm_pay_capture` saw a second capture. Fix: `parseCashfreeJson` in `_shared/cashfree.js` quotes bare 16+ digit
   integers before parsing; used by `payment-webhook` and every Cashfree API call (`cashfreeApi.ts`). Test added.
-  Needs a redeploy of the three functions (approval). ORD-100001 stays as test data (refund recorded "pending" here,
-  SUCCESS at Cashfree because the refund webhook URL isn't set in the dashboard yet).
+  Redeployed 18 Dec with the user's `approved:` (functions v3). ORD-100001 stays as test data (refund recorded
+  "pending" here, SUCCESS at Cashfree because the refund webhook URL isn't set in the dashboard yet); its two
+  webhook events show the cause (ids …793408 and …793400).
+- Re-test after the fix: second series "Cashfree sandbox test 2 - do not publish" (₹1), paid by sandbox net banking,
+  ORD-100002: enrolled, one webhook event with the exact id, no refund at Cashfree or here. PASS.
+- Both test series unpublished again (drafts; the test student keeps its enrolments). Tests 2-9 of
+  `docs/CASHFREE_SANDBOX_TEST.md` (failure/retry, abandoned, coupon, refunds, reconciliation) not run yet.
+- Desktop note: Cashfree's checkout shows UPI only as a QR code on desktop (no UPI id field); card and netbanking
+  work directly. UPI collect was covered by the smoke script.
 
 **Open**
 - Correction (17 Dec, `migration list --remote`): `20261130100000` and the four 20261206 payment migrations are
