@@ -3894,8 +3894,29 @@ approved push and deploy).
   webhook events show the cause (ids …793408 and …793400).
 - Re-test after the fix: second series "Cashfree sandbox test 2 - do not publish" (₹1), paid by sandbox net banking,
   ORD-100002: enrolled, one webhook event with the exact id, no refund at Cashfree or here. PASS.
-- Both test series unpublished again (drafts; the test student keeps its enrolments). Tests 2-9 of
-  `docs/CASHFREE_SANDBOX_TEST.md` (failure/retry, abandoned, coupon, refunds, reconciliation) not run yet.
+- Remaining tests, 18 Dec, series "Cashfree sandbox test 3 - do not publish" (₹2) + coupon SBXHALF (DSC-1002,
+  50 %, 1 use, that series only), published only for the run:
+  - Abandoned (test 3): checkout opened, Cashfree page left -> ORD-100003 "Awaiting payment", no access. PASS.
+  - Failure (test 2): same open order reused (ORD-100003), simulator FAILED -> return page "Payment failed" +
+    Try again, no access; Cashfree order stays ACTIVE. PASS.
+  - Coupon + retry (test 4): SBXHALF -> ₹2 - ₹1 = ₹1, Cashfree charged INR 1.00, ORD-100004 Paid, enrolled,
+    coupon 1/1 used. PASS.
+  - Student refund (test 5): RFD-1002 on ORD-100002 ("bought it by mistake") -> pending -> admin Approve -> sent
+    to Cashfree (SUCCESS) -> admin Retry read the result -> Refunded, series 2 access ended. PASS.
+  - Policy refund (test 7): admin "Payment gateway technical error" on ORD-100004 -> RFD-1003 sent (SUCCESS) ->
+    Retry -> Refunded, series 3 access ended. PASS.
+  - Reconciliation (test 9): Cashfree vs Payment Oversight match for ORD-100002/3/4. ORD-100001 differs (ours Paid,
+    Cashfree refunded): leftover of the id bug, its refund was recorded as one for a second capture.
+  - Not tested in the browser: auto refund for a duplicate payment (needs two paid orders for one series; covered
+    by `supabase/tests/payments_cashfree.sql`), UPI (desktop checkout shows a QR only; the smoke script covered UPI).
+  - All three test series unpublished again; the test student keeps series 1 (access kept by the double-charge rule).
+- Findings from the run (not fixed here):
+  - Refund status only updates when an admin presses Retry, because the refund webhook URL isn't set in the
+    Cashfree dashboard (Developers > Webhooks). Set it before live, or refunds stay "Awaiting gateway".
+  - A failed order still offers "Try again" after the student bought the series with another order.
+  - A policy refund started by an admin is listed as decided by "Auto-approved (refund policy)", not the admin's name.
+  - Payment Oversight (pre-existing on master): its shared classes (`ul-card`, `ul-edu-table`, ...) live in other
+    admin pages' CSS, so the page is unstyled when opened directly before visiting those pages.
 - Desktop note: Cashfree's checkout shows UPI only as a QR code on desktop (no UPI id field); card and netbanking
   work directly. UPI collect was covered by the smoke script.
 
