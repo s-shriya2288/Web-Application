@@ -100,6 +100,8 @@ export default function MyOrders({ api = paymentsApi }) {
   if (loading && !data) return <div className={WIDE}><LoadingState label="Loading your payments" /></div>;
   if (error) return <div className={WIDE}><ErrorState error={error} onRetry={reload} title="Couldn't load your payments" /></div>;
   const items = data?.items ?? [];
+  // A failed order for a series the student already bought on another order needs no "Try again".
+  const owned = new Set(items.filter((o) => ["paid", "partially_refunded"].includes(o.status)).map((o) => o.series_id));
 
   return (
     <div className={`${WIDE} pb-12`}>
@@ -138,7 +140,7 @@ export default function MyOrders({ api = paymentsApi }) {
                   {o.series_id && ["paid", "partially_refunded"].includes(o.status) && (
                     <Link to={`/student/my-tests/${o.series_id}`} className="text-(--lp-blue-deep)">Open series</Link>
                   )}
-                  {o.series_id && ["failed", "expired"].includes(o.status) && (
+                  {o.series_id && ["failed", "expired"].includes(o.status) && !owned.has(o.series_id) && (
                     <Link to={`/student/test-series/${o.series_id}/checkout`} className="text-(--lp-blue-deep)">Try again</Link>
                   )}
                   {canRefund && openId !== o.id && (

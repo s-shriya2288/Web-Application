@@ -209,6 +209,8 @@ begin
   perform pg_temp.ok(v ->> 'status' = 'approved' and (v ->> 'auto_approved')::boolean and (v ->> 'amount_paise')::int = 49900,
                      'admin policy refund: approved at once, everything paid');
   reset role;
+  perform pg_temp.ok((select decided_by_name from public.refund_requests where id = (v ->> 'refund_id')::uuid) = 'Pay Admin',
+                     'admin policy refund: decided by the admin who sent it (20261218090000)');
   perform pg_temp.as_service();
   set local role service_role;
   v := public.adm_record_refund_outcome((v ->> 'refund_id')::uuid, true, 'cf_ref_3', null);

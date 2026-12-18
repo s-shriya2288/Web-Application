@@ -311,6 +311,15 @@ describe("student orders and refunds", () => {
     expect(await screen.findByText(/Refund requested \(RFD-8\)/)).toBeInTheDocument();
     expect(api.sendRefund).not.toHaveBeenCalled();
   });
+
+  it("a failed order offers Try again only while the series isn't bought on another order", async () => {
+    const FAILED = { ...PAID, id: "p0", order_code: "ORD-0", status: "failed", method: null, failed_reason: "Declined" };
+    const OTHER = { ...FAILED, id: "p9", order_code: "ORD-9", series_id: "s2" };
+    render(<MemoryRouter><MyOrders api={{ myOrders: vi.fn(async () => ({ items: [PAID, FAILED, OTHER], total: 3 })) }} /></MemoryRouter>);
+    const links = await screen.findAllByRole("link", { name: "Try again" });
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", "/student/test-series/s2/checkout");
+  });
 });
 
 describe("admin: refunds go to Cashfree", () => {
