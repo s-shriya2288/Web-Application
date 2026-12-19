@@ -3916,11 +3916,11 @@ approved push and deploy).
   - FIXED (18 Dec): a failed order still offered "Try again" after the student bought the series with another
     order. `MyOrders.jsx` now hides it while another order for that series is paid / partly refunded (test in
     `tests/payments-cashfree.test.jsx`).
-  - FIXED in code, NOT PUSHED (18 Dec): a policy refund started by an admin was listed as decided by
+  - FIXED and LIVE (pushed 19 Dec with the user's approval; `migration list` shows 20261218090000 local = remote): a policy refund started by an admin was listed as decided by
     "Auto-approved (refund policy)". New migration `20261218090000_admin_policy_refund_decider.sql` replaces our own
     `adm_refund_policy` (same body + sets `decided_by_name` to the admin on a new row). Additive, no lead objects.
-    Checked in `supabase/tests/payments_cashfree.sql` on PGlite (77 migrations). Needs
-    `approved: supabase db push` to go live; RFD-1003 keeps the old label.
+    Checked in `supabase/tests/payments_cashfree.sql` on PGlite (77 migrations). RFD-1003 (made before) keeps the
+    old label.
   - Payment Oversight (pre-existing on master): its shared classes (`ul-card`, `ul-edu-table`, ...) live in other
     admin pages' CSS, so the page is unstyled when opened directly before visiting those pages.
 - Desktop note: Cashfree's checkout shows UPI only as a QR code on desktop (no UPI id field); card and netbanking
