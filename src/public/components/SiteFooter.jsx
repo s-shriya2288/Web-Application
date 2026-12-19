@@ -18,7 +18,7 @@ import { InstagramIcon, LinkedInIcon, MailIcon } from "../../components/ui/icons
 
 // Social links. Paste the real profile URLs into LINKEDIN_URL / INSTAGRAM_URL;
 // until then those two icons are hidden (QA audit: no dead buttons, no made-up URLs).
-const SUPPORT_EMAIL = "support@universallearning.app";
+const SUPPORT_EMAIL = "universallearning608@gmail.com";
 const LINKEDIN_URL = "";
 const INSTAGRAM_URL = "";
 const SOCIAL_LINKS = [

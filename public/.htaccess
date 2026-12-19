@@ -1,0 +1,23 @@
+# Hostinger (Apache / LiteSpeed) only. Vercel ignores this file; vercel.json does the routing there.
+#
+# `npm run build` renames dist/index.html to dist/app.html (scripts/postbuild-shell.mjs), so the
+# folder has no index.html. Without this file "/" is a 403 (no index, listing denied) and a refresh
+# on any app route is a 404.
+
+DirectoryIndex app.html index.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # /api/ and /assets/ are never sent to the app shell: a missing hashed chunk must be a real 404,
+  # not app.html (same rule as the SPA rewrite in vercel.json).
+  RewriteRule ^(api|assets)/ - [L]
+
+  # Real files and folders are served as they are ("/" then uses DirectoryIndex above).
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # Everything else is a client-side route.
+  RewriteRule ^ /app.html [L]
+</IfModule>

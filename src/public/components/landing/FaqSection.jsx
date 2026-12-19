@@ -112,10 +112,10 @@ export default function FaqSection({ items }) {
               </div>
             </div>
             <a
-              href="mailto:support@universallearning.app"
+              href="mailto:universallearning608@gmail.com"
               className="group relative mt-5 inline-flex max-w-full items-center gap-2 rounded-full bg-(--lp-ink) py-2.5 pl-5 pr-2.5 text-sm font-semibold text-white transition-transform duration-200 ease-out hover:-translate-y-0.5"
             >
-              <span className="truncate">support@universallearning.app</span>
+              <span className="truncate">universallearning608@gmail.com</span>
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-(--lp-yellow) text-(--lp-ink) transition-transform duration-200 ease-out group-hover:translate-x-0.5">
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </span>
