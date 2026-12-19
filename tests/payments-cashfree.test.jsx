@@ -346,3 +346,17 @@ describe("admin: refunds go to Cashfree", () => {
     expect(await screen.findByText(/RFD-9 refunded on Cashfree/)).toBeInTheDocument();
   });
 });
+
+describe("vercel.json lets the Cashfree checkout load", () => {
+  it("the report-only policy allows the Cashfree SDK, its API calls and its checkout redirect", async () => {
+    const fs = await import("node:fs");
+    const cfg = JSON.parse(fs.readFileSync(`${process.cwd()}/vercel.json`, "utf8"));
+    const all = Object.fromEntries(cfg.headers.flatMap((h) => h.headers).map((x) => [x.key, x.value]));
+    const csp = Object.fromEntries(all["Content-Security-Policy-Report-Only"].split(";").map((d) => d.trim().split(/\s+/)).map(([k, ...v]) => [k, v]));
+    expect(csp["script-src"]).toContain("https://sdk.cashfree.com");
+    expect(csp["connect-src"]).toContain("https://*.cashfree.com");
+    expect(csp["form-action"]).toContain("https://*.cashfree.com");
+    // the enforced policy blocks no scripts, so the checkout works on Vercel today
+    expect(all["Content-Security-Policy"]).not.toMatch(/script-src/);
+  });
+});
