@@ -17,6 +17,7 @@ import { profileApi } from "../services/profileApi";
 import { studentSeriesApi } from "../services/studentSeriesApi";
 import { formatPercent, formatSeconds } from "../utils/format";
 import DeleteAccountSection from "../../../components/account/DeleteAccountSection";
+import { paymentsEnabled } from "../services/paymentsFlag";
 
 // Short fields that sit two-up on phones; everything else takes a full row.
 const PAIRED = new Set(["location", "grade", "age", "gender"]);
@@ -202,12 +203,12 @@ function ProfileFields({ user, email, initial, reload, message, setMessage }) {
           <LockIcon className="h-4 w-4" aria-hidden="true" />
           Change password
         </Link>
-        <Link
+        {paymentsEnabled() && <Link
           to="/student/orders"
           className={`inline-flex items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-(--lp-ink) ring-1 ring-(--lp-line) transition-colors duration-200 hover:bg-(--lp-grey) ${FOCUS}`}
         >
           Payments &amp; refunds
-        </Link>
+        </Link>}
       </div>
     </form>
   );

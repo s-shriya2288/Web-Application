@@ -17,6 +17,7 @@ import { isNotAvailable, isPaymentRequired } from "../services/studentRpc";
 import { formatMinutes, priceLabel } from "../utils/format";
 import LoginPrompt from "../../../public/components/LoginPrompt";
 import { matchesSearch } from "../../../utils/searchMatch";
+import { PAYMENTS_OFF_NOTICE, paymentsEnabled } from "../services/paymentsFlag";
 
 const PAGE_SIZE = 12;
 const LEVEL_ORDER = ["beginner", "intermediate", "advanced"];
@@ -218,6 +219,7 @@ export default function SeriesList({ publicMode = false }) {
     }
     // Paid series: Cashfree checkout (20261217090000).
     if (!series.is_free) {
+      if (!paymentsEnabled()) { setNotice(PAYMENTS_OFF_NOTICE); return; }
       navigate(`/student/test-series/${series.id}/checkout`);
       return;
     }
@@ -227,7 +229,10 @@ export default function SeriesList({ publicMode = false }) {
       await studentSeriesApi.enroll(series.id);
       setData({ ...data, items: data.items.map((s) => (s.id === series.id ? { ...s, is_enrolled: true } : s)) });
     } catch (err) {
-      if (isPaymentRequired(err)) navigate(`/student/test-series/${series.id}/checkout`);
+      if (isPaymentRequired(err)) {
+        if (paymentsEnabled()) navigate(`/student/test-series/${series.id}/checkout`);
+        else setNotice(PAYMENTS_OFF_NOTICE);
+      }
       else setNotice(isNotAvailable(err) ? "This series can't be joined right now. Please try again later." : err.message);
     } finally {
       setBusyId(null);

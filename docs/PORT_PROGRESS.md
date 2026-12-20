@@ -3979,3 +3979,11 @@ tokens, link to `live_sessions`, attendance) in `docs/LIVE_CLASS_100MS.md`.
   was never blocked. The stricter Report-Only policy now lists Cashfree too (script-src `https://sdk.cashfree.com`,
   connect-src `https://*.cashfree.com`, form-action `https://*.cashfree.com`) so it stays right if it is ever enforced.
   Test in `tests/payments-cashfree.test.jsx`. Hostinger (`public/.htaccess`) sends no CSP, so nothing to change there.
+- Checkout switch (21 Dec): `VITE_PAYMENTS_ENABLED` (build setting, `src/portals/student/services/paymentsFlag.js`),
+  OFF unless exactly `true`. Off = the live site behaves as before payments: paid series show "Paid test series
+  can't be bought yet" with the old "Enrol · ₹…" button, `/student/test-series/:id/checkout` goes back to the series
+  page, `/student/payment/return` to the series list, `/student/orders` is Coming soon, and the Account
+  "Payments & refunds" link is hidden. Admin refund pages are unchanged. A build without the variable compiles the
+  switch to `false`. Turn it on (Vercel / Hostinger build env) only after Cashfree's PRODUCTION keys and
+  `CASHFREE_ENV=production` are in the Edge Function secrets; the live database still has SANDBOX keys.
+  Documented in `.env.example`; tests for off and on in `tests/payments-cashfree.test.jsx`. 573 tests pass.

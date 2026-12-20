@@ -18,6 +18,7 @@ import { MyFeedbackList } from "../components/FeedbackForm";
 import AssetImage from "../../../components/common/AssetImage";
 import RichTextBlock from "../../../components/common/RichTextBlock";
 import { richTextToPlain } from "../../../utils/richText";
+import { PAYMENTS_OFF_NOTICE, paymentsEnabled } from "../services/paymentsFlag";
 
 // Header description: two lines with "See more" when it is long (30 Nov).
 const SUMMARY_PREVIEW_CHARS = 150;
@@ -146,6 +147,7 @@ export default function SeriesDetail({ publicMode = false, from = "browse" }) {
     if (publicMode) return loginFirst();
     // Paid series: Cashfree checkout (20261217090000); enrolment follows the payment.
     if (series && !series.is_free) {
+      if (!paymentsEnabled()) { setNotice(PAYMENTS_OFF_NOTICE); return undefined; }
       navigate(`/student/test-series/${seriesId}/checkout`);
       return undefined;
     }
@@ -156,6 +158,7 @@ export default function SeriesDetail({ publicMode = false, from = "browse" }) {
       await reload();
     } catch (err) {
       if (isPaymentRequired(err)) {
+        if (!paymentsEnabled()) { setNotice(PAYMENTS_OFF_NOTICE); return undefined; }
         navigate(`/student/test-series/${seriesId}/checkout`);
         return undefined;
       }
@@ -222,7 +225,7 @@ export default function SeriesDetail({ publicMode = false, from = "browse" }) {
             ) : (
               <button type="button" onClick={enroll} disabled={enrolling}
                 className={`inline-flex items-center justify-center gap-2 rounded-full bg-(--lp-ink) px-6 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-(--lp-blue-deep) disabled:opacity-60 ${FOCUS}`}>
-                {enrolling ? "Enrolling…" : series.is_free ? "Enrol free" : `Buy · ${priceLabel(series)}`}
+                {enrolling ? "Enrolling…" : series.is_free ? "Enrol free" : `${paymentsEnabled() ? "Buy" : "Enrol"} · ${priceLabel(series)}`}
               </button>
             )}
           </div>

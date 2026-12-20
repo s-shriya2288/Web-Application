@@ -1,5 +1,6 @@
 import { lazy } from "react";
-import { Navigate, Route, useLocation } from "react-router-dom";
+import { Navigate, Route, useLocation, useParams } from "react-router-dom";
+import { paymentsEnabled } from "./services/paymentsFlag";
 import { useAuth } from "../../hooks/useAuth";
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const SeriesList = lazy(() => import("./pages/SeriesList"));
@@ -33,6 +34,17 @@ export function ToSeriesList() {
   const params = new URLSearchParams(search);
   const q = params.get("q") || params.get("search") || params.get("category") || "";
   return <Navigate to={`/student/test-series${q ? `?q=${encodeURIComponent(q)}` : ""}`} replace />;
+}
+
+function ToSeriesDetail() {
+  const { seriesId } = useParams();
+  return <Navigate to={`/student/test-series/${seriesId}`} replace />;
+}
+
+// Cashfree pages only while VITE_PAYMENTS_ENABLED=true (services/paymentsFlag.js); otherwise
+// the routes behave as before payments: checkout -> the series page, Payments -> Coming soon.
+function WhenPayments({ children, off }) {
+  return paymentsEnabled() ? children : off;
 }
 
 // The old multi-step sign-up wizard created demo accounts and stays retired:
@@ -90,9 +102,9 @@ const studentRoutes = (
     <Route path="test-series/:seriesId" element={<SeriesDetail />} />
     <Route path="my-tests/:seriesId" element={<SeriesDetail from="mine" />} />
     <Route path="dashboard/series/:seriesId" element={<SeriesDetail from="dashboard" />} />
-    <Route path="test-series/:seriesId/checkout" element={<SeriesCheckout />} />
-    <Route path="payment/return" element={<PaymentReturn />} />
-    <Route path="orders" element={<MyOrders />} />
+    <Route path="test-series/:seriesId/checkout" element={<WhenPayments off={<ToSeriesDetail />}><SeriesCheckout /></WhenPayments>} />
+    <Route path="payment/return" element={<WhenPayments off={<Navigate to="/student/test-series" replace />}><PaymentReturn /></WhenPayments>} />
+    <Route path="orders" element={<WhenPayments off={<ComingSoon title="Payments" />}><MyOrders /></WhenPayments>} />
     <Route path="test/:testId" element={<TestIntro />} />
     <Route path="test/:testId/take" element={<TestRunner />} />
     <Route path="report/:attemptId" element={<TestReport />} />

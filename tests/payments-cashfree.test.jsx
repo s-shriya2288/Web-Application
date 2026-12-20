@@ -360,3 +360,35 @@ describe("vercel.json lets the Cashfree checkout load", () => {
     expect(all["Content-Security-Policy"]).not.toMatch(/script-src/);
   });
 });
+
+describe("VITE_PAYMENTS_ENABLED switch (off unless set to true)", () => {
+  const PAID_SERIES = { id: "s1", title: "JEE Mocks", description: "", is_free: false, pricing: "paid", price_inr: 499, is_enrolled: false, tests: [] };
+  const page = async () => {
+    const { default: SeriesDetail } = await import("../src/portals/student/pages/SeriesDetail");
+    render(<MemoryRouter initialEntries={["/student/test-series/s1"]}><Routes>
+      <Route path="/student/test-series/:seriesId" element={<SeriesDetail />} />
+      <Route path="/student/test-series/:seriesId/checkout" element={<p>checkout page</p>} />
+    </Routes></MemoryRouter>);
+  };
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("off (live default): a paid series keeps the old notice and never opens the checkout", async () => {
+    vi.stubEnv("VITE_PAYMENTS_ENABLED", "");
+    const { paymentsEnabled } = await import("../src/portals/student/services/paymentsFlag");
+    expect(paymentsEnabled()).toBe(false);
+    handlers.student_get_series = () => PAID_SERIES;
+    await page();
+    fireEvent.click(await screen.findByRole("button", { name: "Enrol · ₹499" }));
+    expect(await screen.findByText(/Paid test series can't be bought yet/)).toBeInTheDocument();
+    expect(screen.queryByText("checkout page")).toBeNull();
+    expect(rpc.mock.calls.some(([n]) => n === "student_enroll")).toBe(false);
+  });
+
+  it("on: the same button says Buy and opens the Cashfree checkout", async () => {
+    vi.stubEnv("VITE_PAYMENTS_ENABLED", "true");
+    handlers.student_get_series = () => PAID_SERIES;
+    await page();
+    fireEvent.click(await screen.findByRole("button", { name: "Buy · ₹499" }));
+    expect(await screen.findByText("checkout page")).toBeInTheDocument();
+  });
+});
